@@ -5,6 +5,7 @@ This document tracks recent changes, current context, and next steps for AI and 
 
 ## Recent Changes
 
+- Updated ai-setup-doctor: missing CLAUDE.md is now WARN (Claude Code reads AGENTS.md natively), FAIL only with a CLAUDE.local.md.
 - Added task-list rule to AGENTS.md Workflow: agents keep a live todo list for 3+ step tasks.
 
 ### v1.2.5 released

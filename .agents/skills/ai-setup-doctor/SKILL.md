@@ -58,9 +58,12 @@ Run all checks even after the first failure — the user wants the full picture.
    the real commands and offer to fill them in.
 
 3. **`CLAUDE.md` exists and contains a line `@AGENTS.md`.** Extra content is
-   allowed; the import line is what makes Claude Code load the rulebook (it does
-   not read a bare `AGENTS.md`). Missing → FAIL; fix: create `CLAUDE.md`
-   containing exactly `@AGENTS.md`.
+   allowed; the import line makes Claude Code load the rulebook in every case.
+   Claude Code 2.1.277+ also reads a bare `AGENTS.md`, but only while no
+   `CLAUDE.md` or `CLAUDE.local.md` exists. `CLAUDE.md` missing and no
+   `CLAUDE.local.md` → WARN; `CLAUDE.md` without the import line, or missing
+   with a `CLAUDE.local.md` present → FAIL (the rulebook isn't loaded). Fix:
+   create `CLAUDE.md` containing exactly `@AGENTS.md` (or add that line).
 
 4. **`.claude/skills` exists and resolves.** Inspect it:
    - Windows: `Get-Item .claude\skills | Select-Object LinkType,Target`
