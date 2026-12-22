@@ -45,3 +45,5 @@ drop-in-brain-main/
 
 ### Local-only docs ###
 /docs
+### Local sample images (not ours to publish) ###
+/test-images/
