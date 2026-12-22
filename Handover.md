@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: 11 passing (verified 2026-12-22)._
+_Last updated: 2026-12-22. Tests: 14 passing (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -20,8 +20,9 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 2. Where we are
 
-- Branch `main`, released as **v1.2.5**. CI (`.github/workflows/build.yml`) builds on `v*` tags and
-  attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
+- Branch `development` (fast-forwarded to `main`), released as **v1.2.5**. `ci.yml` runs `mvn test` on
+  development/main and PRs. `build.yml` runs on a push to `release` (tests, tag from `pom.xml`, draft, build,
+  publish) or manually as a dry run; it attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
   `MetadataViewer-linux-<version>.zip` to the release.
 - Windows ships as a single NSIS-wrapped exe (`packaging/windows-portable.nsi`) that extracts to a
   per-version cache under `%LOCALAPPDATA%\MetadataViewerPortable\<version>\`.
@@ -35,6 +36,9 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 3. Next steps (in order)
 
+0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 started: 1.4 done for
+   `CommonStrategy` only; `ComfyUIStrategy:87` lora regex still open. Then 1.3, 2.1 golden outputs, 1.1, 1.2, 1.5 to 1.7.
+   Push `development`, create the `release` branch, protect `main` and `release` on GitHub (owner action).
 1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
    `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
@@ -78,6 +82,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
   `SettingsDialog`); never hardcode it.
+- **2026-12 Branches follow Latent Library:** `development` -> `main` -> `release`; a push to `release` publishes
+  (replaces the old `v*` tag trigger). See AGENTS.md.
 - **Git flow:** work on `development`, merge into `main`. Anything committed directly to `main` silently drifts
   from `development` until backported (this happened with `icon.png`/`icon.ico`).
 - **Modal dialogs use `StageStyle.TRANSPARENT`**, not `UNDECORATED`, to avoid a rounded-corner artifact.
