@@ -29,6 +29,11 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 - UI: `ExtractorView` (image + metadata panel, responsive below 720px, prompt areas auto-grow to 320px,
   Browse button plus clickable drop-zone), `CustomTitleBar` (brand mark rendered from `icon.png`),
   `DevCredit` footer logo, `latent-theme.css` built from the Latent Design System tokens.
+- **History was rewritten on 2026-12-22** to purge committed build output and personal data (`data/`, `staging/`,
+  the jpackage app images, portable zips, the 1.0.0 exe). `.git` went from 810 MB to about 4 MB locally (291 MB to
+  about 4 MB on GitHub). All branch and tag SHAs changed; anyone with an older clone must re-clone. Old commits stay
+  fetchable through GitHub's `refs/pull/*` until GitHub Support purges them. The backup bundle lives in the session
+  scratchpad only.
 - Agent setup follows the drop-in-brain kit: `AGENTS.md` has Contents, Key utilities and Key architecture
   facts; the `ai-setup-doctor` skill is v1.2.
 
@@ -81,6 +86,10 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 5. Decisions in force
 
+- **2026-12-22 One-off exception to "never rewrite history":** the owner approved a history rewrite and force-push of
+  `development`, `main`, `release` and the 17 tags to remove binaries and personal data. Protection on `main` and
+  `release` was lifted only for the push and restored identical; the release workflow was disabled meanwhile. The
+  rule in AGENTS.md stands for everything else.
 - **2026-12 Handover is a current-state file**, not a change log (drop-in-brain kit convention).
 - **2026-08 `/docs` is gitignored.** Release notes (`docs/release-notes.vX.Y.Z.md`) are never committed;
   publish them with `gh release edit vX.Y.Z --notes-file ...`. Older `docs/...` references are dead links
