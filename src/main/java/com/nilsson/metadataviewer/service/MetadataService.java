@@ -46,6 +46,7 @@ public class MetadataService {
     private static final Logger logger = LoggerFactory.getLogger(MetadataService.class);
 
     private static final String UNICODE_NAME = "UNICODE\0";
+    private static final String PNG_PARAMETERS = "parameters: ";
 
     private final ObjectMapper mapper = new ObjectMapper()
             .configure(JsonParser.Feature.ALLOW_NON_NUMERIC_NUMBERS, true)
@@ -186,8 +187,10 @@ public class MetadataService {
             Metadata metadata = ImageMetadataReader.readMetadata(file);
             for (Directory directory : metadata.getDirectories()) {
                 for (Tag tag : directory.getTags()) {
-                    String desc = describe(directory, tag);
-                    if (desc == null) continue;
+                    String text = describe(directory, tag);
+                    if (text == null) continue;
+                    // A PNG text chunk is described as "keyword: value"; A1111's keyword is not the prompt.
+                    String desc = text.startsWith(PNG_PARAMETERS) ? text.substring(PNG_PARAMETERS.length()) : text;
 
                     String tagName = tag.getTagName().toLowerCase();
 
