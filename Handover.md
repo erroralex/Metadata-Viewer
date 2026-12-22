@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: 33 (1 skipped without local images) (verified 2026-12-22)._
+_Last updated: 2026-12-22. Tests: 40 (1 skipped without local images) (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -58,6 +58,10 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 4. Open problems
 
+- **ComfyUI prompt joins are only partly modelled.** `ComfyUIStrategy` honours the per-input switches and delimiter
+  of `JPS_DynamicPromptConcatenate`, the delimiter of `Text Concatenate (JPS)`, rgthree `Any Switch` (first input) and
+  `StringReplace`. Other custom join, switch or replace nodes are still read by widget text or input order. Library
+  has the same gap and has not had this fix.
 - **Two SonarQube issues left on purpose:** `java:S6916` in `NovelAIStrategy` (a string pattern guard reads worse
   than the `if`) and `java:S1450` on `ExtractorView.lastFile` (it must be a field).
 - **UI changes of the Sonar pass are untested by a person:** title-bar drag/snap (moved into
@@ -95,6 +99,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   `LocalImagesTest` on real images must match before and after, because Library once lost a parser fallback to a
   "mechanical" cleanup. Viewer's `CommonStrategy.stripBlocks` and parameter loop deliberately differ from Library's
   regex version; do not re-merge Library's file over it.
+- **2026-12 A saved ComfyUI workflow is the state at queue time:** its toggles and links are trustworthy, but
+  display nodes such as ShowText hold the previous run's output. Use them as a hint, not as proof of what ran.
 - **2026-12 No `System.exit` on close:** the X button calls `primaryStage.close()` and JavaFX's implicit exit ends the
   app; the extraction thread is a daemon so it cannot keep the JVM alive. Checked by closing the built jar's window
   (exit code 0); nobody has clicked the X button itself yet.
