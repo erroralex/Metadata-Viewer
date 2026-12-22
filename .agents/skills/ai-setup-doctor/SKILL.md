@@ -3,7 +3,7 @@ name: ai-setup-doctor
 description: Use when the user asks to check, verify, diagnose, or fix their AI assistant setup — "check my AI setup", "is my agent setup working", "run the setup doctor", "why doesn't Claude see my skills / my instructions / my rulebook" — and also after cloning a repo that uses AGENTS.md + .agents/skills onto a new machine, or whenever instructions or skills appear not to load. Runs a concrete checklist over the project's instruction files, shims, and skill links, then reports pass/warn/fail with a copy-pasteable fix for every failure.
 metadata:
   author: custom (this starter kit)
-  version: "1.1"
+  version: "1.2"
 ---
 
 # AI setup doctor
@@ -14,8 +14,8 @@ own tools — no scripts to install. The setup fails *silently* when broken (the
 assistant just behaves generically), which is why this checklist exists.
 
 Run read-only. Propose fixes; apply one only after the user confirms. Never
-rewrite `AGENTS.md` content beyond the `## Project` header placeholders, and only
-when the user supplies the real values.
+rewrite `AGENTS.md` content beyond the `## Project` header placeholders (only
+when the user supplies the real values) and the `**Contents:**` line (check 11).
 
 ## Scope
 
@@ -109,6 +109,17 @@ Run all checks even after the first failure — the user wants the full picture.
     `src/main/resources/templates/` → expect Thymeleaf. Report mismatches
     (missing or leftover sections) as WARN with a pointer to the kit's
     `starter-kit/addons/`.
+
+11. **`**Contents:**` line matches the sections.** Below the `# ` title,
+    `AGENTS.md` should have one line starting `**Contents:**` with a
+    `[label](#anchor)` link per `##` heading. Derive each heading's anchor the
+    GitHub way: lowercase, drop everything except letters, digits, spaces and
+    hyphens, then spaces → hyphens (`## Databases & persistence` →
+    `#databases--persistence`). Missing line → WARN (an older assembly; the
+    kit's `handbook/05-updating-projects.md` has the retrofit). A link to an
+    anchor no heading produces, or a `##` heading without a link → WARN; name
+    each one. Fix: offer to rewrite the line with a link per `##` heading in
+    file order, keeping existing labels.
 
 ## Live smoke test
 
