@@ -7,6 +7,7 @@
       "Bash(git log:*)",
       "Bash(git show:*)",
       "Bash(mvn compile:*)",
+      "Bash(mvn test:*)",
       "Bash(mvn package:*)",
       "Bash(mvn verify:*)"
     ],
