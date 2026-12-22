@@ -20,7 +20,7 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 2. Where we are
 
-- Branch `development` (fast-forwarded to `main`), released as **v1.2.5**, `pom.xml` is at 1.3.0 for the next release. `ci.yml` runs `mvn test` on
+- Branch `development` (fast-forwarded to `main`), released as **v1.3.0** (2026-12-22, all three platform assets, notes attached). `ci.yml` runs `mvn test` on
   development/main and PRs. `build.yml` runs on a push to `release` (tests, tag from `pom.xml`, draft, build,
   publish) or manually as a dry run; it attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
   `MetadataViewer-linux-<version>.zip` to the release.
@@ -52,12 +52,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
    portable cache (5 runs each, 2026-12-22), so 5.2 (zip instead of NSIS) and 5.3 (`-Xshare`) are not worth it. The
    one-time first-launch extraction and the NSIS stub itself were not timed. When a fix changes parser output, update
    the affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
-1. **Release 1.3.0** (version bumped in `pom.xml`, `AGENTS.md`, `CONTRIBUTING.md`; notes drafted in
-   `docs/release-notes.v1.3.0.md`, local only). Remaining: PR `development` into `main`, then (only when the owner
-   says go) PR `main` into `release`, then `gh release edit v1.3.0 --notes-file docs/release-notes.v1.3.0.md`.
-   The owner has checked the v1.2.5 exe and the new UI by hand (2026-12-22).
-2. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
-3. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
+1. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
+2. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
    file, only if users ask.
 
 ---
