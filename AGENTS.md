@@ -18,11 +18,21 @@
 Shared helpers in `src/main/java/com/nilsson/metadataviewer/service/`; check here before writing similar code. One bullet
 each: **`Name`**: what it does, when to use it.
 
+- **`TextParamsParser`**: parses A1111/NovelAI-style text metadata and routes it to a strategy.
+- **`MetadataStrategy`** (`service/strategy/`): the interface to implement for each new AI tool.
+- **`ResizeHelper.addResizeListener`** (`ui/`): resizing for the custom undecorated window.
+
 ## Key architecture facts
 
 Non-obvious facts about how this codebase works (transports, transaction
 boundaries, runtime model swaps, migration range); read before changing the
 parts they name.
+
+- **Strategy order matters:** `MetadataService` holds an ordered list of JSON strategies, with
+  `CommonStrategy` last as the fallback.
+- **ComfyUI is special-cased:** its metadata is only handled by `ComfyUIStrategy`; the service skips
+  the other strategies when the software string contains "ComfyUI".
+- **No FXML:** the UI is built programmatically in JavaFX.
 
 ## Workflow
 
@@ -42,6 +52,11 @@ parts they name.
   the patterns already there.
 - Check `.agents/skills/` for an applicable skill before starting specialized work
   (framework setup, UI design, reviews); use it if its description matches the task.
+- Scratch documents (plans, code-review reports, SonarQube findings, design notes)
+  go under `docs/<type>/` (e.g. `docs/plans/`, `docs/reviews/`, `docs/sonarqube/`,
+  `docs/design/`); gitignored, never committed. Name each file
+  `<type>-<date>-<slug>.md` with a YYYY-MM-DD date (e.g.
+  `docs/plans/plan-2026-08-24-auth-rewrite.md`).
 
 ## Engineering rules
 
