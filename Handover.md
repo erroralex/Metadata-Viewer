@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: 11 passing (verified 2026-12-22)._
+_Last updated: 2026-12-22. Tests: 40 (1 skipped without local images) (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -20,14 +20,20 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 2. Where we are
 
-- Branch `main`, released as **v1.2.5**. CI (`.github/workflows/build.yml`) builds on `v*` tags and
-  attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
+- Branch `development` (fast-forwarded to `main`), released as **v1.2.5**, `pom.xml` is at 1.3.0 for the next release. `ci.yml` runs `mvn test` on
+  development/main and PRs. `build.yml` runs on a push to `release` (tests, tag from `pom.xml`, draft, build,
+  publish) or manually as a dry run; it attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
   `MetadataViewer-linux-<version>.zip` to the release.
 - Windows ships as a single NSIS-wrapped exe (`packaging/windows-portable.nsi`) that extracts to a
   per-version cache under `%LOCALAPPDATA%\MetadataViewerPortable\<version>\`.
 - UI: `ExtractorView` (image + metadata panel, responsive below 720px, prompt areas auto-grow to 320px,
   Browse button plus clickable drop-zone), `CustomTitleBar` (brand mark rendered from `icon.png`),
   `DevCredit` footer logo, `latent-theme.css` built from the Latent Design System tokens.
+- **History was rewritten on 2026-12-22** to purge committed build output and personal data (`data/`, `staging/`,
+  the jpackage app images, portable zips, the 1.0.0 exe). `.git` went from 810 MB to about 4 MB locally (291 MB to
+  about 4 MB on GitHub). All branch and tag SHAs changed; anyone with an older clone must re-clone. Old commits stay
+  fetchable through GitHub's `refs/pull/*` until GitHub Support purges them. The backup bundle lives in the session
+  scratchpad only.
 - Agent setup follows the drop-in-brain kit: `AGENTS.md` has Contents, Key utilities and Key architecture
   facts; the `ai-setup-doctor` skill is v1.2.
 
@@ -35,26 +41,41 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 3. Next steps (in order)
 
-1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
-   empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
-   `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
-2. **Download and run the v1.2.5 Windows exe twice**: no console window, per-version cache extracts,
-   shortcut icon and About version are current, and a long prompt exercises the responsive/auto-grow layout.
-3. **Fix `System.exit(0)` on close** (`MetadataApp` close callback passed into `CustomTitleBar`): drop it and
-   rely on `primaryStage.close()`; check close-then-reopen under the IntelliJ run configuration.
-4. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
-5. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
+0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 (parser correctness)
+   is done: 1.1 to 1.7, each with a test that failed first (1.6 and 1.7 were already correct, now pinned).
+   2.2 done: `LocalImagesTest` (81 images from `D:\AI\Output` recorded locally; run with
+   `-Dimages.dir=D:\AI\Output`). 3 done: the `build.yml` dry run passed on all three OSes (2026-12-22).
+   4 done: scanned with the Maven scanner (AGENTS.md, Testing) and fixed with Library's backend fix (`793c56e`)
+   plus UI and test cleanups: 95 open issues down to 1 (deliberate, see `docs/sonarqube/`, local; rescanned after the UI pass). Not yet
+   done: re-run the scan after the next parser change; JaCoCo is not wired in, so coverage reads 0%.
+   5 done: cold start to first window is a median 0.97 s for both the jpackage app-image and the extracted
+   portable cache (5 runs each, 2026-12-22), so 5.2 (zip instead of NSIS) and 5.3 (`-Xshare`) are not worth it. The
+   one-time first-launch extraction and the NSIS stub itself were not timed. When a fix changes parser output, update
+   the affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
+1. **Release 1.3.0** (version bumped in `pom.xml`, `AGENTS.md`, `CONTRIBUTING.md`; notes drafted in
+   `docs/release-notes.v1.3.0.md`, local only). Remaining: PR `development` into `main`, then (only when the owner
+   says go) PR `main` into `release`, then `gh release edit v1.3.0 --notes-file docs/release-notes.v1.3.0.md`.
+   The owner has checked the v1.2.5 exe and the new UI by hand (2026-12-22).
+2. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
+3. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
    file, only if users ask.
 
 ---
 
 ## 4. Open problems
 
-- **Close crash risk:** `System.exit(0)` skips JavaFX's normal shutdown and plausibly causes native JVM
-  crashes on close, worse with undecorated/transparent stages. The `primaryStage.close()` after it is dead code.
+- **ComfyUI prompt joins are only partly modelled.** `ComfyUIStrategy` honours the per-input switches and delimiter
+  of `JPS_DynamicPromptConcatenate`, the delimiter of `Text Concatenate (JPS)`, rgthree `Any Switch` (first input) and
+  `StringReplace`. Other custom join, switch or replace nodes are still read by widget text or input order. Library
+  has the same gap and has not had this fix.
+- **One SonarQube issue left on purpose:** `java:S6916` in `NovelAIStrategy` (a string pattern guard reads worse
+  than the `if`). `java:S1450` on `ExtractorView.lastFile` no longer fires (rescan 2026-12-22).
+- **UI changes of the Sonar pass are untested by a person:** title-bar drag/snap (moved into
+  `installWindowDragging`), window resize, and error logging now go through slf4j instead of `printStackTrace`.
+  The jar was only started and left running 8 seconds.
+- **Golden outputs cover raw metadata strings only** (`processRawMetadata`), not image decoding; image-level
+  behaviour is covered by the synthetic JPEG and PNG tests in `MetadataServiceTest`.
 - **Stale cache folders:** old `MetadataViewerPortable\<version>\` folders are never deleted. Low priority.
-- **`data/` directory** (`data/favorites/`, `data/settings.json`) is still tracked in git but nothing reads it.
-  Needs a decision on removing it.
 - **Model Hash and ControlNet** are only extracted for A1111/Forge; other sources show them only in the Raw
   Metadata inspector.
 - **No SVG asset pipeline:** brand-mark updates need a 1024x1024 PNG plus a multi-res ICO
@@ -66,6 +87,10 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 5. Decisions in force
 
+- **2026-12-22 One-off exception to "never rewrite history":** the owner approved a history rewrite and force-push of
+  `development`, `main`, `release` and the 17 tags to remove binaries and personal data. Protection on `main` and
+  `release` was lifted only for the push and restored identical; the release workflow was disabled meanwhile. The
+  rule in AGENTS.md stands for everything else.
 - **2026-12 Handover is a current-state file**, not a change log (drop-in-brain kit convention).
 - **2026-08 `/docs` is gitignored.** Release notes (`docs/release-notes.vX.Y.Z.md`) are never committed;
   publish them with `gh release edit vX.Y.Z --notes-file ...`. Older `docs/...` references are dead links
@@ -73,11 +98,22 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 - **Release notes house style:** one-paragraph narrative intro after the title, then `###` subsections with
   full root-cause prose, as in v1.2.1 to v1.2.5. No em dashes, no AI-attribution wording.
 - **Versioning:** tags are `vX.Y.Z` on `main` (an old `metadata-v.1.1.0` tag from January uses a different
-  scheme). Bump `pom.xml` and the jar filename in `AGENTS.md`, `CONTRIBUTING.md` and `Package CMD.md` together.
+  scheme). Bump `pom.xml` and the jar filename in `AGENTS.md` and `CONTRIBUTING.md` together.
 - **Release asset filenames include the version** (`MetadataViewer-<os>-<version>.<ext>`) so Windows' path-keyed
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
-  `SettingsDialog`); never hardcode it.
+  `AboutDialog`); never hardcode it.
+- **2026-12 Lint-driven fixes to parsing code are verified, not trusted:** `mvn test` (269 recorded outputs) and
+  `LocalImagesTest` on real images must match before and after, because Library once lost a parser fallback to a
+  "mechanical" cleanup. Viewer's `CommonStrategy.stripBlocks` and parameter loop deliberately differ from Library's
+  regex version; do not re-merge Library's file over it.
+- **2026-12 A saved ComfyUI workflow is the state at queue time:** its toggles and links are trustworthy, but
+  display nodes such as ShowText hold the previous run's output. Use them as a hint, not as proof of what ran.
+- **2026-12 No `System.exit` on close:** the X button calls `primaryStage.close()` and JavaFX's implicit exit ends the
+  app; the extraction thread is a daemon so it cannot keep the JVM alive. Checked by closing the built jar's window
+  (exit code 0); nobody has clicked the X button itself yet.
+- **2026-12 Branches follow Latent Library:** `development` -> `main` -> `release`; a push to `release` publishes
+  (replaces the old `v*` tag trigger). See AGENTS.md.
 - **Git flow:** work on `development`, merge into `main`. Anything committed directly to `main` silently drifts
   from `development` until backported (this happened with `icon.png`/`icon.ico`).
 - **Modal dialogs use `StageStyle.TRANSPARENT`**, not `UNDECORATED`, to avoid a rounded-corner artifact.

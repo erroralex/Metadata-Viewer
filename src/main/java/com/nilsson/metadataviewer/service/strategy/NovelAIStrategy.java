@@ -57,23 +57,18 @@ public class NovelAIStrategy implements MetadataStrategy {
             String text = value.asText().trim();
             if (text.isEmpty()) return;
 
-            if (key.equals("prompt")) {
-                if (!results.containsKey("Prompt")) {
-                    results.put("Prompt", text);
+            switch (key) {
+                case "prompt" -> results.putIfAbsent("Prompt", text);
+                case "uc" -> results.put("Negative", text);
+                case "scale" -> results.put("CFG", text);
+                case "steps" -> results.put("Steps", text);
+                case "seed" -> results.put("Seed", text);
+                case "sampler" -> results.put("Sampler", text);
+                case "software" -> {
+                    if (text.equalsIgnoreCase("novelai")) results.putIfAbsent("Model", "NovelAI Diffusion");
                 }
-            } else if (key.equals("uc")) {
-                results.put("Negative", text);
-            } else if (key.equals("scale")) {
-                results.put("CFG", text);
-            } else if (key.equals("steps")) {
-                results.put("Steps", text);
-            } else if (key.equals("seed")) {
-                results.put("Seed", text);
-            } else if (key.equals("sampler")) {
-                results.put("Sampler", text);
-            } else if (key.equals("software") && text.equalsIgnoreCase("novelai")) {
-                if (!results.containsKey("Model")) {
-                    results.put("Model", "NovelAI Diffusion");
+                default -> {
+                    // Other NovelAI properties are not shown.
                 }
             }
         } catch (Exception e) {

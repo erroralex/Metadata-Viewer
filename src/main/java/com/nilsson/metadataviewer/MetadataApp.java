@@ -1,10 +1,12 @@
 package com.nilsson.metadataviewer;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.nilsson.metadataviewer.ui.CustomTitleBar;
 import com.nilsson.metadataviewer.ui.DevCredit;
 import com.nilsson.metadataviewer.ui.ResizeHelper;
 import com.nilsson.metadataviewer.ui.views.ExtractorView;
-import com.nilsson.metadataviewer.ui.views.SettingsDialog;
+import com.nilsson.metadataviewer.ui.views.AboutDialog;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -21,6 +23,9 @@ import java.io.File;
 import java.util.List;
 
 public class MetadataApp extends Application {
+    private static final Logger log = LoggerFactory.getLogger(MetadataApp.class);
+    private static final String UTF_8 = "UTF-8";
+
 
     private static final int TARGET_WIDTH = 1280;
     private static final int TARGET_HEIGHT = 1024;
@@ -31,16 +36,12 @@ public class MetadataApp extends Application {
             primaryStage.initStyle(StageStyle.UNDECORATED);
 
             ExtractorView extractorView = new ExtractorView();
-            CustomTitleBar titleBar = new CustomTitleBar(
-                    primaryStage,
-                    () -> System.exit(0),
-                    () -> SettingsDialog.show(primaryStage)
-            );
+            CustomTitleBar titleBar = new CustomTitleBar(primaryStage, () -> AboutDialog.show(primaryStage));
 
             HBox footer = new HBox(DevCredit.create());
             footer.getStyleClass().add("app-footer");
-            footer.setAlignment(Pos.BOTTOM_LEFT);
-            footer.setPadding(new Insets(0, 0, 8, 15));
+            footer.setAlignment(Pos.CENTER_LEFT);
+            footer.setPadding(new Insets(6, 15, 6, 15));
 
             BorderPane mainWrapper = new BorderPane();
             mainWrapper.setTop(titleBar);
@@ -91,15 +92,15 @@ public class MetadataApp extends Application {
             }
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to start the application", e);
         }
     }
 
     public static void main(String[] args) {
-        System.setProperty("file.encoding", "UTF-8");
-        System.setProperty("sun.jnu.encoding", "UTF-8");
-        System.setProperty("sun.stdout.encoding", "UTF-8");
-        System.setProperty("sun.stderr.encoding", "UTF-8");
+        System.setProperty("file.encoding", UTF_8);
+        System.setProperty("sun.jnu.encoding", UTF_8);
+        System.setProperty("sun.stdout.encoding", UTF_8);
+        System.setProperty("sun.stderr.encoding", UTF_8);
         launch(args);
     }
 }

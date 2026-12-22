@@ -1,17 +1,85 @@
 name: Build and Release
 
+# A push to the `release` branch (normally a merged PR from `main`) cuts a release of
+# the version in pom.xml. Bump that version before merging, or the prepare job fails
+# because the tag already exists.
+#
+# A manual run (workflow_dispatch) is a dry run: it tests and builds the chosen branch on every
+# OS and keeps the packages as workflow artifacts, without tagging or publishing anything.
 on:
   push:
-    tags:
-      - 'v*' # Trigger only when a tag starting with 'v' is pushed (e.g., v1.2.0)
+    branches:
+      - release
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# Never run two releases at once; a second push waits for the first to finish.
+# Dry runs have their own group, so they never delay or replace a waiting release.
+concurrency:
+  group: release-${{ github.event_name }}
+  cancel-in-progress: false
+
 jobs:
+  # Nothing is tagged or built unless the tests pass.
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+
+  prepare:
+    name: Tag and create draft release
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(mvn --batch-mode help:evaluate -Dexpression=project.version -q -DforceStdout)
+          version=${version%-SNAPSHOT}
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$version"
+
+      - name: Fail if the version was already released
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::Tag $tag already exists. Bump the version in pom.xml before merging into release."
+            exit 1
+          fi
+
+      - name: Create tag and draft release
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          gh release create "$tag" --draft --verify-tag --title "$tag" --generate-notes
+
   build:
     name: Build on ${{ matrix.os }}
+    needs: [ test, prepare ]
+    # A dry run skips prepare, which would skip this job too without a status check function.
+    if: >-
+      !cancelled() && needs.test.result == 'success' &&
+      (needs.prepare.result == 'success' || github.event_name == 'workflow_dispatch')
     runs-on: ${{ matrix.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     strategy:
       matrix:
         include:
@@ -70,8 +138,7 @@ jobs:
 
       # Bundles a trimmed-down custom JRE (via jlink under the hood), so end
       # users don't need Java installed — produces a standalone
-      # MetadataViewer.exe / .app / native binary, matching the local packaging
-      # convention in "Package CMD.md" but sized to only what's actually used.
+      # MetadataViewer.exe / .app / native binary, sized to only what's actually used.
       - name: Package standalone app (jpackage)
         shell: bash
         run: |
@@ -144,8 +211,29 @@ jobs:
           cd dist
           zip -r "../$zip_name" .
 
-      - name: Upload Artifacts
-        uses: softprops/action-gh-release@v1
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Upload to the draft release
+        if: github.event_name == 'push'
+        shell: bash
+        run: gh release upload "${{ needs.prepare.outputs.tag }}" release/* --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep the dry run packages
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
         with:
-          files: release/*
+          name: packages-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  # Runs only if every OS build succeeded; otherwise the release stays a draft.
+  publish:
+    name: Publish release
+    needs: [ prepare, build ]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Publish draft release
+        run: gh release edit "${{ needs.prepare.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --draft=false --latest
