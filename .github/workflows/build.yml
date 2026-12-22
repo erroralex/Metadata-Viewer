@@ -138,8 +138,7 @@ jobs:
 
       # Bundles a trimmed-down custom JRE (via jlink under the hood), so end
       # users don't need Java installed — produces a standalone
-      # MetadataViewer.exe / .app / native binary, matching the local packaging
-      # convention in "Package CMD.md" but sized to only what's actually used.
+      # MetadataViewer.exe / .app / native binary, sized to only what's actually used.
       - name: Package standalone app (jpackage)
         shell: bash
         run: |

@@ -88,7 +88,7 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 - **Release notes house style:** one-paragraph narrative intro after the title, then `###` subsections with
   full root-cause prose, as in v1.2.1 to v1.2.5. No em dashes, no AI-attribution wording.
 - **Versioning:** tags are `vX.Y.Z` on `main` (an old `metadata-v.1.1.0` tag from January uses a different
-  scheme). Bump `pom.xml` and the jar filename in `AGENTS.md`, `CONTRIBUTING.md` and `Package CMD.md` together.
+  scheme). Bump `pom.xml` and the jar filename in `AGENTS.md` and `CONTRIBUTING.md` together.
 - **Release asset filenames include the version** (`MetadataViewer-<os>-<version>.<ext>`) so Windows' path-keyed
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
