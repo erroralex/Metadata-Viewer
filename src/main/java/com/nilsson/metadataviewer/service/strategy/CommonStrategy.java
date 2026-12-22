@@ -75,13 +75,14 @@ public class CommonStrategy implements MetadataStrategy {
             String cleanRemaining = remaining.replaceAll("Civitai resources:\\s*\\[.*?\\]", "")
                                             .replaceAll("Civitai metadata:\\s*\\{.*?\\}", "");
 
-            Pattern paramPattern = Pattern.compile("([^:,]+):\\s*([^,]+)(?:,|$)");
-            Matcher matcher = paramPattern.matcher(cleanRemaining);
+            // Linear scan: "key: value" segments separated by commas (a regex here backtracks quadratically).
+            for (String segment : cleanRemaining.split(",")) {
+                int colon = segment.indexOf(':');
+                if (colon <= 0 || colon == segment.length() - 1) continue;
 
-            while (matcher.find()) {
-                String key = matcher.group(1).trim();
+                String key = segment.substring(0, colon).trim();
                 String lowerKey = key.toLowerCase();
-                String value = matcher.group(2).trim();
+                String value = segment.substring(colon + 1).trim();
 
                 switch (lowerKey) {
                     case "steps" -> results.put("Steps", value);
