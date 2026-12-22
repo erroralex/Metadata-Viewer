@@ -1,5 +1,7 @@
 # Agent Instructions
 
+**Contents:** [Project](#project) · [Key utilities](#key-utilities-do-not-re-implement) · [Key architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Security](#security)
+
 <!-- ===== PROJECT (fill in, delete unused lines) ===== -->
 ## Project
 
@@ -9,6 +11,18 @@
 - **Build:** `mvn clean package`
 - **Test:** no automated tests yet
 - **Run locally:** `java -jar target/MetadataViewer-1.2.5.jar` (built by `mvn package`, shaded jar, main class `com.nilsson.metadataviewer.Launcher`)
+- **Status:** `Handover.md` (current state, next steps, decisions in force).
+
+## Key utilities (do not re-implement)
+
+Shared helpers in `src/main/java/com/nilsson/metadataviewer/service/`; check here before writing similar code. One bullet
+each: **`Name`**: what it does, when to use it.
+
+## Key architecture facts
+
+Non-obvious facts about how this codebase works (transports, transaction
+boundaries, runtime model swaps, migration range); read before changing the
+parts they name.
 
 ## Workflow
 
@@ -61,6 +75,8 @@
   body explains *why* when it isn't obvious.
 - Before committing: create or update `Handover.md` at the project root with the
   latest changes, context, and clear next steps. Keep it relevant, clean, and free of stale logs.
+  If the change adds a shared utility or a non-obvious architecture fact, add it to
+  the matching section above; a new `##` section also gets a **Contents** link.
 - **No AI attribution anywhere in git:** no `Co-Authored-By` trailers naming an AI,
   no "Generated with ..." lines in commit messages, PR descriptions, or code
   comments. Commits carry the human author's identity only.
