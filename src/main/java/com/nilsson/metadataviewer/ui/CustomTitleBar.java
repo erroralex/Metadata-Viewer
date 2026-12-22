@@ -5,6 +5,7 @@ import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
@@ -23,7 +24,7 @@ public class CustomTitleBar extends HBox {
     private static final double SNAP_THRESHOLD = 20.0;
     private static final String WINDOW_BUTTON = "window-button";
 
-    public CustomTitleBar(Stage primaryStage, Runnable onSettings) {
+    public CustomTitleBar(Stage primaryStage, Runnable onAbout) {
         this.getStyleClass().add("custom-title-bar");
         this.setAlignment(Pos.CENTER_LEFT);
         this.setPrefHeight(52);
@@ -38,11 +39,12 @@ public class CustomTitleBar extends HBox {
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
         // --- Window Controls ---
-        Button settingsBtn = new Button();
-        settingsBtn.setGraphic(new FontIcon(FontAwesome.COG));
-        settingsBtn.getStyleClass().add(WINDOW_BUTTON);
-        settingsBtn.setOnAction(e -> {
-            if (onSettings != null) onSettings.run();
+        Button aboutBtn = new Button();
+        aboutBtn.setGraphic(new FontIcon(FontAwesome.INFO_CIRCLE));
+        aboutBtn.getStyleClass().add(WINDOW_BUTTON);
+        aboutBtn.setTooltip(new Tooltip("About"));
+        aboutBtn.setOnAction(e -> {
+            if (onAbout != null) onAbout.run();
         });
 
         Button minimizeBtn = new Button();
@@ -61,7 +63,7 @@ public class CustomTitleBar extends HBox {
         // Closing the last window ends the JavaFX application; System.exit would skip its shutdown.
         closeBtn.setOnAction(e -> primaryStage.close());
 
-        HBox windowControls = new HBox(6, settingsBtn, minimizeBtn, maximizeBtn, closeBtn);
+        HBox windowControls = new HBox(6, aboutBtn, minimizeBtn, maximizeBtn, closeBtn);
         windowControls.setAlignment(Pos.CENTER_RIGHT);
 
         this.getChildren().addAll(titleMark, titleLabel, spacer, windowControls);

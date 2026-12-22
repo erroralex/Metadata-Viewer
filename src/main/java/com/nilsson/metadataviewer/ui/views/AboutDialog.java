@@ -14,15 +14,18 @@ import javafx.stage.Window;
 import java.awt.Desktop;
 import java.net.URI;
 
-public class SettingsDialog {
-    private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
+public class AboutDialog {
+    private static final Logger log = LoggerFactory.getLogger(AboutDialog.class);
 
 
     private static final String VERSION = versionOrDefault();
+    private static final String REPO_URL = "https://github.com/erroralex/Metadata-Viewer";
+    private static final String ISSUES_URL = REPO_URL + "/issues";
+    private static final String LIBRARY_URL = "https://github.com/erroralex/Latent-Library";
     private static final String SPONSOR_GITHUB_URL = "https://github.com/sponsors/erroralex";
     private static final String SPONSOR_KOFI_URL = "https://ko-fi.com/error_alex";
 
-    private SettingsDialog() {
+    private AboutDialog() {
     }
 
     public static void show(Window owner) {
@@ -40,12 +43,12 @@ public class SettingsDialog {
         VBox content = new VBox(15);
         content.setPadding(new Insets(25));
         content.setAlignment(Pos.CENTER);
-        content.setPrefWidth(320);
+        content.setPrefWidth(380);
 
         Label appName = new Label("Metadata Viewer");
         appName.getStyleClass().add("app-title");
 
-        Label version = new Label("v" + VERSION);
+        Label version = new Label(VERSION);
         version.setStyle("-fx-text-fill: -app-text-muted; -fx-font-size: 0.85em;");
 
         Label movedNote = new Label(
@@ -54,20 +57,21 @@ public class SettingsDialog {
         movedNote.setStyle("-fx-text-fill: -app-text-muted; -fx-font-size: 0.85em; -fx-text-alignment: center;");
         movedNote.setAlignment(Pos.CENTER);
 
-        HBox links = new HBox(10);
-        links.setAlignment(Pos.CENTER);
+        HBox projectLinks = new HBox(10,
+                linkButton("GitHub", REPO_URL),
+                linkButton("Report an issue", ISSUES_URL),
+                linkButton("Latent Library", LIBRARY_URL));
+        projectLinks.setAlignment(Pos.CENTER);
 
-        Button sponsorGithubBtn = new Button("GitHub Sponsors");
-        sponsorGithubBtn.getStyleClass().add("button");
-        sponsorGithubBtn.setOnAction(e -> openLink(SPONSOR_GITHUB_URL));
+        Label supportLabel = new Label("Support the project");
+        supportLabel.setStyle("-fx-text-fill: -app-text-muted; -fx-font-size: 0.85em;");
 
-        Button sponsorKofiBtn = new Button("Ko-fi");
-        sponsorKofiBtn.getStyleClass().add("button");
-        sponsorKofiBtn.setOnAction(e -> openLink(SPONSOR_KOFI_URL));
+        HBox sponsorLinks = new HBox(10,
+                linkButton("GitHub Sponsors", SPONSOR_GITHUB_URL),
+                linkButton("Ko-fi", SPONSOR_KOFI_URL));
+        sponsorLinks.setAlignment(Pos.CENTER);
 
-        links.getChildren().addAll(sponsorGithubBtn, sponsorKofiBtn);
-
-        content.getChildren().addAll(appName, version, movedNote, links);
+        content.getChildren().addAll(appName, version, movedNote, projectLinks, supportLabel, sponsorLinks);
         pane.setContent(content);
 
         dialog.setOnShowing(e -> pane.getScene().setFill(Color.TRANSPARENT));
@@ -75,8 +79,17 @@ public class SettingsDialog {
     }
 
     private static String versionOrDefault() {
-        String version = SettingsDialog.class.getPackage().getImplementationVersion();
-        return version != null ? version : "dev";
+        String version = AboutDialog.class.getPackage().getImplementationVersion();
+        // No manifest when run from the IDE, so there is no release number to show.
+        return version != null ? "v" + version : "dev build";
+    }
+
+    private static Button linkButton(String text, String url) {
+        Button button = new Button(text);
+        button.getStyleClass().add("button");
+        button.setTooltip(new Tooltip(url));
+        button.setOnAction(e -> openLink(url));
+        return button;
     }
 
     private static void openLink(String url) {

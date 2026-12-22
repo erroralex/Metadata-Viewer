@@ -55,10 +55,11 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 1. **Human check of the UI pass (2026-12-22, unverified by a person):** stat cards size to their text; File size card;
    Denoise, Hires. fix, Model hash and ControlNet cards appear only when the image has a value; hover copy button
    on every card; file name under the preview; Raw and Clear (x) buttons beside Browse; whole window accepts drops;
-   prompt boxes grow to 45% of window height; footer is a bar. Clear was clicked once in the built jar and reset the view.
+   prompt boxes grow to 45% of window height; footer is a bar; the gear is now an About dialog (`AboutDialog`)
+   with GitHub, issues, Latent Library and sponsor links, and shows "dev build" when run from the IDE. Clear was clicked once in the built jar and reset the view.
 2. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
-   `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
+   `github.com/erroralex`, About shows no big logo, footer blends with the panel above it.
 3. **Download and run the v1.2.5 Windows exe twice** (and close it with the X button, it should exit cleanly): no console window, per-version cache extracts,
    shortcut icon and About version are current, and a long prompt exercises the responsive/auto-grow layout.
 4. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
@@ -107,7 +108,7 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 - **Release asset filenames include the version** (`MetadataViewer-<os>-<version>.<ext>`) so Windows' path-keyed
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
-  `SettingsDialog`); never hardcode it.
+  `AboutDialog`); never hardcode it.
 - **2026-12 Lint-driven fixes to parsing code are verified, not trusted:** `mvn test` (269 recorded outputs) and
   `LocalImagesTest` on real images must match before and after, because Library once lost a parser fallback to a
   "mechanical" cleanup. Viewer's `CommonStrategy.stripBlocks` and parameter loop deliberately differ from Library's

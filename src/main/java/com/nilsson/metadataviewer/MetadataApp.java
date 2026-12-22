@@ -6,7 +6,7 @@ import com.nilsson.metadataviewer.ui.CustomTitleBar;
 import com.nilsson.metadataviewer.ui.DevCredit;
 import com.nilsson.metadataviewer.ui.ResizeHelper;
 import com.nilsson.metadataviewer.ui.views.ExtractorView;
-import com.nilsson.metadataviewer.ui.views.SettingsDialog;
+import com.nilsson.metadataviewer.ui.views.AboutDialog;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -36,7 +36,7 @@ public class MetadataApp extends Application {
             primaryStage.initStyle(StageStyle.UNDECORATED);
 
             ExtractorView extractorView = new ExtractorView();
-            CustomTitleBar titleBar = new CustomTitleBar(primaryStage, () -> SettingsDialog.show(primaryStage));
+            CustomTitleBar titleBar = new CustomTitleBar(primaryStage, () -> AboutDialog.show(primaryStage));
 
             HBox footer = new HBox(DevCredit.create());
             footer.getStyleClass().add("app-footer");
