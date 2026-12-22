@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: not verified this session (JUnit 5 tests exist under `src/test/java`; run `mvn test` to get the count)._
+_Last updated: 2026-12-22. Tests: 11 passing (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -59,8 +59,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   Metadata inspector.
 - **No SVG asset pipeline:** brand-mark updates need a 1024x1024 PNG plus a multi-res ICO
   (16/24/32/48/64/72/96/128/256), not an SVG.
-- **No automated UI tests;** UI is verified by clean builds and manual runs.
-- `AGENTS.md` says "no automated tests yet" but `src/test/java` exists; reconcile once `mvn test` is run.
+- **No automated UI tests;** UI is verified by clean builds and manual runs. The 11 JUnit 5 tests cover
+  `MetadataService`, `TextParamsParser` and the five strategies only.
 
 ---
 
