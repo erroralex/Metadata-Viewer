@@ -1,6 +1,6 @@
 # Agent Instructions
 
-**Contents:** [Project](#project) · [Key utilities](#key-utilities-do-not-re-implement) · [Key architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Security](#security)
+**Contents:** [Project](#project) · [Key utilities](#key-utilities-do-not-re-implement) · [Key architecture facts](#key-architecture-facts) · [Workflow](#workflow) · [Engineering rules](#engineering-rules) · [Testing](#testing) · [Git](#git) · [Branches & releases](#branches--releases) · [Security](#security)
 
 <!-- ===== PROJECT (fill in, delete unused lines) ===== -->
 ## Project
@@ -9,8 +9,8 @@
 - **Purpose:** JavaFX desktop app that extracts, views, and scrubs AI image-generation metadata (ComfyUI, SwarmUI, A1111, Forge, InvokeAI, NovelAI, SD-Matrix) for artists and developers.
 - **Stack:** Java 21 / JavaFX 21 (programmatic UI, no FXML) / Jackson (JSON persistence) / metadata-extractor / Ikonli-FontAwesome / Maven (no wrapper)
 - **Build:** `mvn clean package`
-- **Test:** `mvn test` (JUnit 5, 11 tests covering `MetadataService`, `TextParamsParser` and the strategies; no UI tests)
-- **Run locally:** `java -jar target/MetadataViewer-1.2.5.jar` (built by `mvn package`, shaded jar, main class `com.nilsson.metadataviewer.Launcher`)
+- **Test:** `mvn test` (JUnit 5, 40 tests (one skipped without local images) covering `MetadataService`, `TextParamsParser`, the strategies, regex backtracking, ComfyUI link loops, big-endian EXIF comments, PNG chunk names and 269 recorded outputs (`RecordedMetadataTest`, `golden/metadata.jsonl`); no UI tests)
+- **Run locally:** `java -jar target/MetadataViewer-1.3.0.jar` (built by `mvn package`, shaded jar, main class `com.nilsson.metadataviewer.Launcher`)
 - **Status:** `Handover.md` (current state, next steps, decisions in force).
 
 ## Key utilities (do not re-implement)
@@ -77,6 +77,14 @@ parts they name.
 
 ## Testing
 
+- Real-image check (local only): `mvn test -Dtest=LocalImagesTest -Dimages.dir=<folder>`; re-record with
+  `-Dimages.record=true` after an intended output change. Recording lives in gitignored `test-images/recorded.json`.
+- SonarQube scan (local Docker server at `http://localhost:9000`, project key `metadata-viewer`; token in the
+  `SONAR_TOKEN` environment variable, never put it on the command line or in files). The Maven plugin does not read
+  `sonar-project.properties`, so pass the settings as `-D` flags:
+  `mvn -B test-compile dependency:copy-dependencies`, then
+  `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.projectKey=metadata-viewer -Dsonar.projectName=MetaDataViewer -Dsonar.sourceEncoding=UTF-8 -Dsonar.java.source=21 "-Dsonar.exclusions=src/main/resources/screenshots/**,target/**" "-Dsonar.java.libraries=target/dependency/*.jar" "-Dsonar.java.test.libraries=target/dependency/*.jar,target/classes"`.
+  Results: `http://localhost:9000/dashboard?id=metadata-viewer`. Write triage notes to `docs/sonarqube/`.
 - Every bugfix gets a regression test that fails before the fix and passes after.
 - Test behavior through public interfaces, not implementation details.
 - Never delete, skip, or weaken a test to make a change pass. If a test seems wrong,
@@ -101,6 +109,23 @@ parts they name.
   comments. Commits carry the human author's identity only.
 - Never commit secrets, credentials, or generated artifacts.
 - Never force-push or rewrite history on shared branches.
+
+## Branches & releases
+
+| Branch | Role | Changes only by |
+|---|---|---|
+| `development` | Day-to-day work | Direct push |
+| `main` | Reviewed, release-ready code | PR from `development` |
+| `release` | Every push publishes a public GitHub release | PR from `main` |
+
+- Commit to `development` only; promote with a PR into `main`.
+- Never open or merge a PR into `release` unless the user asks for a release in this
+  conversation: the merge publishes a public release.
+- Never create or push `v*` tags by hand; `build.yml` creates them.
+- Releasing: bump the version in `pom.xml` (and the jar name in the docs) on `development`,
+  PR into `main`, then PR `main` into `release`. `build.yml` runs the tests (`ci.yml`),
+  fails if tag `v<version>` exists, tags and drafts the release, builds Windows/Linux/macOS,
+  and publishes only if all three pass. A manual run of `build.yml` is a dry run (no tag, no release).
 
 ## Security
 

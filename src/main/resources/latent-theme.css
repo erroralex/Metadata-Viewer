@@ -45,6 +45,23 @@
 
 .app-footer {
     -fx-background-color: -app-bg-card;
+    -fx-border-color:     -app-border-subtle transparent transparent transparent;
+    -fx-border-width:     1 0 0 0;
+}
+
+.copy-mini {
+    -fx-background-color: transparent;
+    -fx-padding:          2 4 2 4;
+    -fx-cursor:           hand;
+    -fx-icon-color:       -app-text-muted;
+}
+
+.copy-mini .ikonli-font-icon {
+    -fx-icon-color: -app-text-muted;
+}
+
+.copy-mini:hover .ikonli-font-icon {
+    -fx-icon-color: -app-accent;
 }
 
 .content-title {

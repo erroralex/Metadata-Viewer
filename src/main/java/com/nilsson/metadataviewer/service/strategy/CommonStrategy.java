@@ -28,6 +28,10 @@ import java.util.regex.Pattern;
 public class CommonStrategy implements MetadataStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(CommonStrategy.class);
+    private static final String KEY_MODEL = "Model";
+    private static final String KEY_LORAS = "Loras";
+    private static final String KEY_DISTILLED_CFG = "Distilled CFG";
+    private static final String STEPS_PREFIX = "\nSteps:";
 
     @Override
     public Map<String, String> parse(String text) {
@@ -42,89 +46,142 @@ public class CommonStrategy implements MetadataStrategy {
             String positivePrompt = parts[0].trim();
             results.put("Prompt", positivePrompt);
 
-            String remaining = "";
-            if (parts.length > 1) {
-                String[] negAndParams = parts[1].split("\nSteps: ");
-                results.put("Negative", negAndParams[0].trim());
-
-                if (negAndParams.length > 1) {
-                    remaining = "Steps: " + negAndParams[1];
-                } else {
-                    int lastSteps = parts[1].lastIndexOf("\nSteps:");
-                    if (lastSteps != -1) {
-                        results.put("Negative", parts[1].substring(0, lastSteps).trim());
-                        remaining = parts[1].substring(lastSteps + 1);
-                    } else {
-                        remaining = parts[1];
-                    }
-                }
-            } else {
-                int stepsIndex = text.lastIndexOf("\nSteps:");
-                if (stepsIndex != -1) {
-                    results.put("Prompt", text.substring(0, stepsIndex).trim());
-                    remaining = text.substring(stepsIndex + 1);
-                } else {
-                    remaining = text;
-                }
-            }
+            String remaining = parts.length > 1
+                    ? readNegativePrompt(parts[1], results)
+                    : splitOffParameters(text, results);
 
             extractLorasFromText(positivePrompt, results);
             parseCivitaiResources(remaining, results);
 
             // Clean up embedded JSON structures (e.g. Civitai resources, Civitai metadata) from remaining parameters
-            String cleanRemaining = remaining.replaceAll("Civitai resources:\\s*\\[.*?\\]", "")
-                                            .replaceAll("Civitai metadata:\\s*\\{.*?\\}", "");
-
-            Pattern paramPattern = Pattern.compile("([^:,]+):\\s*([^,]+)(?:,|$)");
-            Matcher matcher = paramPattern.matcher(cleanRemaining);
-
-            while (matcher.find()) {
-                String key = matcher.group(1).trim();
-                String lowerKey = key.toLowerCase();
-                String value = matcher.group(2).trim();
-
-                switch (lowerKey) {
-                    case "steps" -> results.put("Steps", value);
-                    case "sampler" -> results.put("Sampler", value);
-                    case "schedule type", "scheduler" -> results.put("Scheduler", value);
-                    case "cfg scale", "cfg" -> results.put("CFG", value);
-                    case "distilled cfg scale", "distilled cfg" -> results.put("Distilled CFG", value);
-                    case "seed" -> results.put("Seed", value);
-                    case "size" -> {
-                        String[] dim = value.split("x");
-                        if (dim.length == 2) {
-                            results.put("Width", dim[0]);
-                            results.put("Height", dim[1]);
-                        }
-                    }
-                    case "model" -> results.put("Model", value);
-                    case "model hash" -> results.put("Model Hash", value);
-                    case "denoising strength" -> results.put("Denoise", value);
-                    case "hires upscale" -> results.put("Hires. fix", "Enabled (" + value + "x)");
-                    case "lora hashes" -> {
-                        if (!results.containsKey("Loras")) {
-                            results.put("Loras", value);
-                        }
-                    }
-                }
-            }
-
-            if (results.containsKey("Distilled CFG")) {
-                String cfg = results.get("CFG");
-                String dist = results.get("Distilled CFG");
-                if (cfg != null) {
-                    results.put("CFG", cfg + " (distilled " + dist + ")");
-                } else {
-                    results.put("CFG", dist + " (distilled)");
-                }
-                results.remove("Distilled CFG");
-            }
+            String cleanRemaining = stripBlocks(stripBlocks(remaining, "Civitai resources:", '[', ']'),
+                    "Civitai metadata:", '{', '}');
+            readParameters(cleanRemaining, results);
+            mergeDistilledCfg(results);
 
             return results;
         } catch (Exception e) {
             log.error("Failed to parse standard metadata block", e);
             throw new MetadataExtractionException("System failed to interpret generation parameters from text block.", e);
         }
+    }
+
+    /** Stores the negative prompt from what follows its label and returns the parameters after it. */
+    private String readNegativePrompt(String afterLabel, Map<String, String> results) {
+        String[] negAndParams = afterLabel.split("\nSteps: ");
+        results.put("Negative", negAndParams[0].trim());
+        if (negAndParams.length > 1) {
+            return "Steps: " + negAndParams[1];
+        }
+        int lastSteps = afterLabel.lastIndexOf(STEPS_PREFIX);
+        if (lastSteps == -1) {
+            return afterLabel;
+        }
+        results.put("Negative", afterLabel.substring(0, lastSteps).trim());
+        return afterLabel.substring(lastSteps + 1);
+    }
+
+    /** For text without a negative prompt: cuts the parameters off the prompt and returns them. */
+    private String splitOffParameters(String text, Map<String, String> results) {
+        int stepsIndex = text.lastIndexOf(STEPS_PREFIX);
+        if (stepsIndex == -1) {
+            return text;
+        }
+        results.put("Prompt", text.substring(0, stepsIndex).trim());
+        return text.substring(stepsIndex + 1);
+    }
+
+    /** Linear scan: "key: value" segments separated by commas (a regex here backtracks quadratically). */
+    private void readParameters(String parameters, Map<String, String> results) {
+        for (String segment : parameters.split(",")) {
+            int colon = segment.indexOf(':');
+            if (colon <= 0 || colon == segment.length() - 1) continue;
+
+            String lowerKey = segment.substring(0, colon).trim().toLowerCase();
+            putParameter(lowerKey, segment.substring(colon + 1).trim(), results);
+        }
+    }
+
+    private void putParameter(String lowerKey, String value, Map<String, String> results) {
+        switch (lowerKey) {
+            case "steps" -> results.put("Steps", value);
+            case "sampler" -> results.put("Sampler", value);
+            case "schedule type", "scheduler" -> results.put("Scheduler", value);
+            case "cfg scale", "cfg" -> results.put("CFG", value);
+            case "distilled cfg scale", "distilled cfg" -> results.put(KEY_DISTILLED_CFG, value);
+            case "seed" -> results.put("Seed", value);
+            case "size" -> putSize(value, results);
+            case "model" -> results.put(KEY_MODEL, value);
+            case "model hash" -> results.put("Model Hash", value);
+            case "denoising strength" -> results.put("Denoise", value);
+            case "hires upscale" -> results.put("Hires. fix", "Enabled (" + value + "x)");
+            case "lora hashes" -> results.putIfAbsent(KEY_LORAS, value);
+            default -> {
+                // Intentionally ignore unrecognized metadata keys; this switch only
+                // maps a known subset of A1111/Forge parameters.
+            }
+        }
+    }
+
+    private void putSize(String value, Map<String, String> results) {
+        String[] dim = value.split("x");
+        if (dim.length == 2) {
+            results.put("Width", dim[0]);
+            results.put("Height", dim[1]);
+        }
+    }
+
+    private void mergeDistilledCfg(Map<String, String> results) {
+        if (!results.containsKey(KEY_DISTILLED_CFG)) return;
+        String cfg = results.get("CFG");
+        String dist = results.get(KEY_DISTILLED_CFG);
+        if (cfg != null) {
+            results.put("CFG", cfg + " (distilled " + dist + ")");
+        } else {
+            results.put("CFG", dist + " (distilled)");
+        }
+        results.remove(KEY_DISTILLED_CFG);
+    }
+
+    /**
+     * Removes {@code label}, optional whitespace and everything up to the first {@code close} on the same
+     * line. A block that is not closed on its line stays. A scan, not a regex: a lazy pattern rescans the
+     * rest of the line for every unclosed block, which is quadratic.
+     */
+    private static String stripBlocks(String text, String label, char open, char close) {
+        StringBuilder out = new StringBuilder(text.length());
+        int copied = 0;
+        int unclosedUntil = -1;
+        int at = text.indexOf(label);
+        while (at != -1) {
+            int from = skipWhitespace(text, at + label.length());
+            int end = -1;
+            if (from < text.length() && text.charAt(from) == open && from >= unclosedUntil) {
+                int stop = scanLineFor(text, from + 1, close);
+                if (stop < text.length() && text.charAt(stop) == close) end = stop + 1;
+                else unclosedUntil = stop;
+            }
+            if (end != -1 && at >= copied) {
+                out.append(text, copied, at);
+                copied = end;
+                at = text.indexOf(label, end);
+            } else {
+                at = text.indexOf(label, at + label.length());
+            }
+        }
+        return out.append(text, copied, text.length()).toString();
+    }
+
+    private static int skipWhitespace(String text, int from) {
+        while (from < text.length() && Character.isWhitespace(text.charAt(from))) from++;
+        return from;
+    }
+
+    /** The index of the first {@code target} or line break at or after from, or the text length. */
+    private static int scanLineFor(String text, int from, char target) {
+        int i = from;
+        while (i < text.length() && text.charAt(i) != target && text.charAt(i) != '\n') i++;
+        return i;
     }
 
     private void parseCivitaiResources(String text, Map<String, String> results) {
@@ -134,60 +191,60 @@ public class CommonStrategy implements MetadataStrategy {
         int startJson = text.indexOf('[', idx);
         if (startJson == -1) return;
 
+        int endJson = endOfArray(text, startJson);
+        if (endJson == -1) return;
+
+        try {
+            com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            JsonNode arrayNode = mapper.readTree(text.substring(startJson, endJson));
+            if (arrayNode.isArray()) {
+                readCivitaiItems(arrayNode, results);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse Civitai resources JSON array", e);
+        }
+    }
+
+    /** The index after the bracket that closes the array opening at start, or -1. */
+    private int endOfArray(String text, int start) {
         int bracketCount = 0;
-        int endJson = -1;
-        for (int i = startJson; i < text.length(); i++) {
+        for (int i = start; i < text.length(); i++) {
             char c = text.charAt(i);
             if (c == '[') bracketCount++;
             else if (c == ']') {
                 bracketCount--;
-                if (bracketCount == 0) {
-                    endJson = i + 1;
-                    break;
-                }
+                if (bracketCount == 0) return i + 1;
+            }
+        }
+        return -1;
+    }
+
+    private void readCivitaiItems(JsonNode items, Map<String, String> results) {
+        java.util.List<String> loraList = new java.util.ArrayList<>();
+        for (JsonNode item : items) {
+            String type = item.path("type").asText();
+            String modelName = item.path("modelName").asText();
+
+            if ("checkpoint".equalsIgnoreCase(type)) {
+                putCheckpoint(modelName, item.path("modelVersionName").asText(), results);
+            } else if ("lora".equalsIgnoreCase(type)) {
+                double weight = item.path("weight").asDouble(1.0);
+                loraList.add("<lora:" + modelName + ":" + weight + ">");
             }
         }
 
-        if (endJson != -1) {
-            String jsonStr = text.substring(startJson, endJson);
-            try {
-                com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-                JsonNode arrayNode = mapper.readTree(jsonStr);
-                if (arrayNode.isArray()) {
-                    java.util.List<String> loraList = new java.util.ArrayList<>();
-                    for (JsonNode item : arrayNode) {
-                        String type = item.path("type").asText();
-                        String modelName = item.path("modelName").asText();
-                        String version = item.path("modelVersionName").asText();
-
-                        if ("checkpoint".equalsIgnoreCase(type)) {
-                            if (!results.containsKey("Model") || results.get("Model").isEmpty() || "-".equals(results.get("Model"))) {
-                                String fullModel = modelName;
-                                if (!version.isEmpty() && !version.equalsIgnoreCase("default")) {
-                                    fullModel += " (" + version + ")";
-                                }
-                                results.put("Model", fullModel);
-                            }
-                        } else if ("lora".equalsIgnoreCase(type)) {
-                            double weight = item.path("weight").asDouble(1.0);
-                            String loraStr = "<lora:" + modelName + ":" + weight + ">";
-                            loraList.add(loraStr);
-                        }
-                    }
-
-                    if (!loraList.isEmpty()) {
-                        String existing = results.get("Loras");
-                        if (existing == null || existing.isEmpty()) {
-                            results.put("Loras", String.join(", ", loraList));
-                        } else {
-                            results.put("Loras", existing + ", " + String.join(", ", loraList));
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("Failed to parse Civitai resources JSON array", e);
-            }
+        if (!loraList.isEmpty()) {
+            String existing = results.get(KEY_LORAS);
+            String added = String.join(", ", loraList);
+            results.put(KEY_LORAS, existing == null || existing.isEmpty() ? added : existing + ", " + added);
         }
+    }
+
+    private void putCheckpoint(String modelName, String version, Map<String, String> results) {
+        String current = results.get(KEY_MODEL);
+        if (current != null && !current.isEmpty() && !"-".equals(current)) return;
+        boolean named = !version.isEmpty() && !version.equalsIgnoreCase("default");
+        results.put(KEY_MODEL, named ? modelName + " (" + version + ")" : modelName);
     }
 
 
@@ -198,31 +255,38 @@ public class CommonStrategy implements MetadataStrategy {
             String text = value.asText().trim();
             if (text.isEmpty()) return;
 
-            if (key.equals("steps")) results.put("Steps", text);
-            else if (key.equals("seed") || key.equals("noise_seed")) results.put("Seed", text);
-            else if (key.equals("cfg") || key.equals("cfgscale")) results.put("CFG", text);
-            else if (key.equals("sampler_name")) results.put("Sampler", text);
-            else if (key.equals("scheduler")) results.put("Scheduler", text);
-
-            else if (key.equals("width")) {
-                if (isValidSize(text)) results.put("Width", text);
-            } else if (key.equals("height")) {
-                if (isValidSize(text)) results.put("Height", text);
-            } else if (key.contains("lora_name")) {
-                String existing = results.getOrDefault("Loras", "");
-                if (!existing.contains(text)) {
-                    results.put("Loras", existing.isEmpty() ? text : existing + ", " + text);
-                }
-            } else if (key.equals("upscale_by") || key.equals("upscale_method")) {
-                results.put("Hires. fix", "Enabled (" + text + "x)");
-            } else if (key.contains("control_net") || key.contains("controlnet")) {
-                String existing = results.getOrDefault("ControlNet", "");
-                if (!existing.contains(text)) {
-                    results.put("ControlNet", existing.isEmpty() ? text : existing + ", " + text);
-                }
+            switch (key) {
+                case "steps" -> results.put("Steps", text);
+                case "seed", "noise_seed" -> results.put("Seed", text);
+                case "cfg", "cfgscale" -> results.put("CFG", text);
+                case "sampler_name" -> results.put("Sampler", text);
+                case "scheduler" -> results.put("Scheduler", text);
+                case "width" -> putIfSize("Width", text, results);
+                case "height" -> putIfSize("Height", text, results);
+                case "upscale_by", "upscale_method" -> results.put("Hires. fix", "Enabled (" + text + "x)");
+                default -> putByPartialKey(key, text, results);
             }
         } catch (Exception e) {
             log.error("Error during JSON extraction for key: {}", key, e);
+        }
+    }
+
+    private void putIfSize(String name, String text, Map<String, String> results) {
+        if (isValidSize(text)) results.put(name, text);
+    }
+
+    private void putByPartialKey(String key, String text, Map<String, String> results) {
+        if (key.contains("lora_name")) {
+            appendUnique(KEY_LORAS, text, results);
+        } else if (key.contains("control_net") || key.contains("controlnet")) {
+            appendUnique("ControlNet", text, results);
+        }
+    }
+
+    private void appendUnique(String name, String text, Map<String, String> results) {
+        String existing = results.getOrDefault(name, "");
+        if (!existing.contains(text)) {
+            results.put(name, existing.isEmpty() ? text : existing + ", " + text);
         }
     }
 
@@ -248,7 +312,7 @@ public class CommonStrategy implements MetadataStrategy {
         }
 
         if (!loraBuilder.isEmpty()) {
-            results.put("Loras", loraBuilder.toString());
+            results.put(KEY_LORAS, loraBuilder.toString());
         }
     }
 

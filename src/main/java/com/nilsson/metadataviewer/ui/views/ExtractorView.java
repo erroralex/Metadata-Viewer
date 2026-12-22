@@ -1,5 +1,7 @@
 package com.nilsson.metadataviewer.ui.views;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.nilsson.metadataviewer.service.MetadataService;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
@@ -29,10 +31,22 @@ import javafx.scene.text.Text;
 import javafx.util.Duration;
 
 import java.io.File;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.DoubleSupplier;
 
 public class ExtractorView extends ScrollPane {
+    private static final Logger log = LoggerFactory.getLogger(ExtractorView.class);
+    private static final String DROP_ZONE = "drop-zone";
+    private static final String DROP_ZONE_ACTIVE = "drop-zone-active";
+    private static final String BUTTON = "button";
+    // Metadata keys the parsers write; the optional cards use the same text as their title.
+    private static final String KEY_CONTROLNET = "ControlNet";
+    private static final String KEY_DENOISE = "Denoise";
+    private static final String KEY_HIRES_FIX = "Hires. fix";
+    private static final String KEY_MODEL_HASH = "Model Hash";
+
 
     private final MetadataService service = new MetadataService();
 
@@ -47,8 +61,11 @@ public class ExtractorView extends ScrollPane {
     private final TextField cfgVal = createSelectableField("-");
     private final TextField seedVal = createSelectableField("-");
     private final TextField sizeVal = createSelectableField("-");
+    private final TextField fileSizeVal = createSelectableField("-");
     private final TextField denoiseVal = createSelectableField("-");
     private final TextField hiresFixVal = createSelectableField("-");
+    private final TextField modelHashVal = createSelectableField("-");
+    private final TextField controlNetVal = createSelectableField("-");
     private final TextArea lorasVal = new TextArea("-");
 
     private final ImageView previewImageView = new ImageView();
@@ -56,11 +73,25 @@ public class ExtractorView extends ScrollPane {
     private final VBox dropHint = new VBox(10);
     private final Label fullScreenHint = new Label("Click to Fullscreen");
     private final Label toast = new Label();
+    private final Label fileNameLabel = new Label();
+    private Button rawButton;
+    private Button clearButton;
+    private Task<Map<String, String>> currentTask;
+    private VBox denoiseCard;
+    private VBox hiresCard;
+    private VBox modelHashCard;
+    private VBox controlNetCard;
+    private FlowPane optionalRow;
+    private double promptMaxHeight = PROMPT_MAX_HEIGHT;
 
     private Map<String, String> lastData;
     private File lastFile;
 
     private static final double RESPONSIVE_BREAKPOINT = 720;
+    private static final double CARD_MIN_WIDTH = 120;
+    private static final double PROMPT_MAX_HEIGHT = 320;
+    private static final double PROMPT_MIN_HEIGHT = 100;
+    private static final double NEGATIVE_MIN_HEIGHT = 60;
 
     public ExtractorView() {
         this.setFitToWidth(true);
@@ -82,11 +113,25 @@ public class ExtractorView extends ScrollPane {
 
         setupImageArea();
 
+        fileNameLabel.setStyle("-fx-font-size: 11px; -fx-text-fill: -app-text-muted;");
+        fileNameLabel.setMaxWidth(Double.MAX_VALUE);
+        fileNameLabel.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+        fileNameLabel.setAlignment(Pos.CENTER);
+        fileNameLabel.setVisible(false);
+        fileNameLabel.setManaged(false);
+
         fullScreenHint.setStyle("-fx-font-size: 10px; -fx-text-fill: -app-text-muted;");
         fullScreenHint.setVisible(false);
         fullScreenHint.setManaged(false);
 
-        imageColumn.getChildren().addAll(createBrowseButton(), imageArea, fullScreenHint, createRawButton());
+        rawButton = createRawButton();
+        rawButton.setDisable(true);
+        clearButton = createClearButton();
+        HBox actionRow = new HBox(8, createBrowseButton(), rawButton, clearButton);
+        HBox.setHgrow(actionRow.getChildren().get(0), Priority.ALWAYS);
+        HBox.setHgrow(rawButton, Priority.ALWAYS);
+
+        imageColumn.getChildren().addAll(actionRow, imageArea, fileNameLabel, fullScreenHint);
 
         // --- Right: metadata panel ---
         VBox metadataPanel = new VBox(15);
@@ -94,46 +139,56 @@ public class ExtractorView extends ScrollPane {
 
         VBox promptsWrapper = new VBox(15);
         promptsWrapper.getChildren().addAll(
-                createPromptSection("Positive Prompt", promptText, 100),
-                createPromptSection("Negative Prompt", negativePromptText, 60)
+                createPromptSection("Positive Prompt", promptText, (int) PROMPT_MIN_HEIGHT),
+                createPromptSection("Negative Prompt", negativePromptText, (int) NEGATIVE_MIN_HEIGHT)
         );
 
         VBox statsWrapper = new VBox(12);
 
         VBox modelCard = createStatCard("Model", modelVal, FontAwesome.CUBE);
-        modelCard.setPrefWidth(320);
         VBox softwareCard = createStatCard("Software", softwareVal, FontAwesome.TERMINAL);
-        softwareCard.setPrefWidth(220);
         FlowPane row1 = new FlowPane(12, 12, modelCard, softwareCard);
+        fitCardToText(modelCard, modelVal, row1, CARD_MIN_WIDTH);
+        fitCardToText(softwareCard, softwareVal, row1, CARD_MIN_WIDTH);
 
         VBox stepsCard = createStatCard("Steps", stepsVal, FontAwesome.TASKS);
         VBox cfgCard = createStatCard("CFG", cfgVal, FontAwesome.ADJUST);
         VBox seedCard = createStatCard("Seed", seedVal, FontAwesome.KEY);
         VBox samplerCard = createStatCard("Sampler", samplerVal, FontAwesome.SLIDERS);
-        samplerCard.setPrefWidth(180);
         VBox schedulerCard = createStatCard("Scheduler", schedulerVal, FontAwesome.CLOCK_O);
-        schedulerCard.setPrefWidth(180);
-        stepsCard.setMinWidth(Region.USE_PREF_SIZE);
-        cfgCard.setMinWidth(Region.USE_PREF_SIZE);
-        seedCard.setMinWidth(Region.USE_PREF_SIZE);
         FlowPane row2 = new FlowPane(12, 12, stepsCard, cfgCard, seedCard, samplerCard, schedulerCard);
+        fitCardToText(stepsCard, stepsVal, row2, 80);
+        fitCardToText(cfgCard, cfgVal, row2, 80);
+        fitCardToText(seedCard, seedVal, row2, CARD_MIN_WIDTH);
+        fitCardToText(samplerCard, samplerVal, row2, CARD_MIN_WIDTH);
+        fitCardToText(schedulerCard, schedulerVal, row2, CARD_MIN_WIDTH);
 
         VBox sizeCard = createStatCard("Size", sizeVal, FontAwesome.IMAGE);
-        sizeCard.setPrefWidth(180);
-        VBox denoiseCard = createStatCard("Denoise", denoiseVal, FontAwesome.TINT);
-        denoiseCard.setPrefWidth(180);
-        VBox hiresCard = createStatCard("Hires. fix", hiresFixVal, FontAwesome.EXPAND);
-        hiresCard.setPrefWidth(180);
-        FlowPane row3 = new FlowPane(12, 12, sizeCard, denoiseCard, hiresCard);
+        VBox fileSizeCard = createStatCard("File size", fileSizeVal, FontAwesome.FILE_IMAGE_O);
+        FlowPane row3 = new FlowPane(12, 12, sizeCard, fileSizeCard);
+        fitCardToText(sizeCard, sizeVal, row3, CARD_MIN_WIDTH);
+        fitCardToText(fileSizeCard, fileSizeVal, row3, CARD_MIN_WIDTH);
+
+        modelHashCard = createStatCard("Model hash", modelHashVal, FontAwesome.HASHTAG);
+        controlNetCard = createStatCard(KEY_CONTROLNET, controlNetVal, FontAwesome.SITEMAP);
+        denoiseCard = createStatCard(KEY_DENOISE, denoiseVal, FontAwesome.TINT);
+        hiresCard = createStatCard(KEY_HIRES_FIX, hiresFixVal, FontAwesome.EXPAND);
+        optionalRow = new FlowPane(12, 12, denoiseCard, hiresCard, modelHashCard, controlNetCard);
+        fitCardToText(denoiseCard, denoiseVal, optionalRow, CARD_MIN_WIDTH);
+        fitCardToText(hiresCard, hiresFixVal, optionalRow, CARD_MIN_WIDTH);
+        fitCardToText(modelHashCard, modelHashVal, optionalRow, CARD_MIN_WIDTH);
+        fitCardToText(controlNetCard, controlNetVal, optionalRow, CARD_MIN_WIDTH);
+        updateOptionalCards();
 
         lorasVal.setEditable(false);
         lorasVal.setWrapText(true);
         lorasVal.setPrefHeight(70);
         lorasVal.getStyleClass().add("text-area");
         lorasVal.setStyle("-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0;");
+        keepFittedToContent(lorasVal, 40, () -> 200);
 
         statsWrapper.getChildren().addAll(
-                row1, row2, row3,
+                row1, row2, row3, optionalRow,
                 createStatCard("Loras Used", lorasVal, FontAwesome.PUZZLE_PIECE)
         );
 
@@ -160,6 +215,12 @@ public class ExtractorView extends ScrollPane {
             }
         };
         this.widthProperty().addListener((obs, oldW, newW) -> applyResponsiveLayout.run());
+        this.heightProperty().addListener((obs, oldH, newH) -> {
+            promptMaxHeight = Math.max(PROMPT_MAX_HEIGHT, newH.doubleValue() * 0.45);
+            autoSizeTextArea(promptText, PROMPT_MIN_HEIGHT, promptMaxHeight);
+            autoSizeTextArea(negativePromptText, NEGATIVE_MIN_HEIGHT, promptMaxHeight);
+        });
+        installDropTarget();
 
         StackPane root = new StackPane(container);
         toast.getStyleClass().add("toast");
@@ -172,18 +233,33 @@ public class ExtractorView extends ScrollPane {
         this.setContent(root);
     }
 
-    /**
-     * Steps/CFG/Seed cards are kept compact by default, but CFG in particular can
-     * carry longer text (e.g. "1 (distilled 3.5)") — size the field to whatever
-     * text it actually holds instead of clipping it behind a fixed width.
-     */
     private static final Font STAT_VALUE_FONT = Font.font(null, FontWeight.BOLD, 19.6);
+    /** Card padding (15 each side) + border (1 each side) + room for the caret. */
+    private static final double CARD_CHROME = 2 * 15.0 + 2 + 12;
 
-    private static void autoSizeStatField(TextField field, double minWidth) {
-        Text measure = new Text(field.getText());
-        measure.setFont(STAT_VALUE_FONT);
-        double width = measure.getLayoutBounds().getWidth() + 24;
-        field.setPrefWidth(Math.max(minWidth, width));
+    /**
+     * Sizes a stat card to the text it holds, so a long value (model name, sampler)
+     * grows the card while there is room instead of being clipped behind a fixed
+     * width. The card never grows past its row; the FlowPane wraps it onto the next
+     * line first, and only a value wider than the whole row is clipped.
+     */
+    private static void fitCardToText(VBox card, TextField field, Region row, double minWidth) {
+        Runnable fit = () -> {
+            Text measure = new Text(field.getText());
+            measure.setFont(STAT_VALUE_FONT);
+            double wanted = Math.max(minWidth, measure.getLayoutBounds().getWidth() + CARD_CHROME);
+            double cap = row.getWidth() > 0 ? row.getWidth() : Double.MAX_VALUE;
+            card.setPrefWidth(Math.min(wanted, cap));
+        };
+        field.textProperty().addListener((obs, oldText, newText) -> fit.run());
+        row.widthProperty().addListener((obs, oldW, newW) -> fit.run());
+        fit.run();
+    }
+
+    /** Re-fits a read-only TextArea whenever its text or its width changes. */
+    private static void keepFittedToContent(TextArea area, double minHeight, DoubleSupplier maxHeight) {
+        area.textProperty().addListener((obs, oldText, newText) -> autoSizeTextArea(area, minHeight, maxHeight.getAsDouble()));
+        area.widthProperty().addListener((obs, oldW, newW) -> autoSizeTextArea(area, minHeight, maxHeight.getAsDouble()));
     }
 
     /**
@@ -197,7 +273,7 @@ public class ExtractorView extends ScrollPane {
         measure.setFont(area.getFont());
         measure.setWrappingWidth(Math.max(wrapWidth, 50));
         double contentHeight = measure.getLayoutBounds().getHeight() + 24;
-        area.setPrefHeight(Math.min(maxHeight, Math.max(minHeight, contentHeight)));
+        area.setPrefHeight(Math.clamp(contentHeight, minHeight, maxHeight));
     }
 
     private static void flashToast(Label toastLabel, String message) {
@@ -216,7 +292,7 @@ public class ExtractorView extends ScrollPane {
     }
 
     private void setupImageArea() {
-        imageArea.getStyleClass().add("drop-zone");
+        imageArea.getStyleClass().add(DROP_ZONE);
         imageArea.setPrefSize(320, 320);
         imageArea.setCursor(javafx.scene.Cursor.HAND);
         imageArea.setFocusTraversable(false);
@@ -244,22 +320,26 @@ public class ExtractorView extends ScrollPane {
                 openFilePicker();
             }
         });
+    }
 
-        imageArea.setOnDragOver(e -> {
+    /** The whole view accepts a dropped image; the drop-zone only lights up to show it is listening. */
+    private void installDropTarget() {
+        this.setOnDragOver(e -> {
             if (e.getDragboard().hasFiles()) {
                 e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
-                imageArea.getStyleClass().add("drop-zone-active");
+                if (!imageArea.getStyleClass().contains(DROP_ZONE_ACTIVE)) {
+                    imageArea.getStyleClass().add(DROP_ZONE_ACTIVE);
+                }
             }
             e.consume();
         });
-        imageArea.setOnDragExited(e -> imageArea.getStyleClass().remove("drop-zone-active"));
-
-        imageArea.setOnDragDropped(e -> {
+        this.setOnDragExited(e -> imageArea.getStyleClass().remove(DROP_ZONE_ACTIVE));
+        this.setOnDragDropped(e -> {
             if (e.getDragboard().hasFiles()) {
                 process(e.getDragboard().getFiles().get(0));
                 e.setDropCompleted(true);
             }
-            imageArea.getStyleClass().remove("drop-zone-active");
+            imageArea.getStyleClass().remove(DROP_ZONE_ACTIVE);
             e.consume();
         });
     }
@@ -286,7 +366,7 @@ public class ExtractorView extends ScrollPane {
         fullView.setPreserveRatio(true);
         fullView.setSmooth(true);
 
-        loadImageIntoView(file, fullView, false);
+        loadImageIntoView(file, fullView);
 
         fullView.fitWidthProperty().bind(stage.widthProperty());
         fullView.fitHeightProperty().bind(stage.heightProperty());
@@ -309,7 +389,9 @@ public class ExtractorView extends ScrollPane {
     }
 
     private void loadImageSafe(File f) {
-        loadImageIntoView(f, previewImageView, true);
+        if (f != null) {
+            loadImageIntoView(f, previewImageView);
+        }
 
         boolean hasImage = previewImageView.getImage() != null;
         dropHint.setVisible(!hasImage);
@@ -319,16 +401,16 @@ public class ExtractorView extends ScrollPane {
         fullScreenHint.setVisible(hasImage);
         fullScreenHint.setManaged(hasImage);
 
-        imageArea.getStyleClass().removeAll("drop-zone", "image-frame");
-        imageArea.getStyleClass().add(hasImage ? "image-frame" : "drop-zone");
+        imageArea.getStyleClass().removeAll(DROP_ZONE, "image-frame");
+        imageArea.getStyleClass().add(hasImage ? "image-frame" : DROP_ZONE);
     }
 
-    private void loadImageIntoView(File f, ImageView view, boolean small) {
+    private void loadImageIntoView(File f, ImageView view) {
         try {
             Image img = MetadataService.loadFxImage(f);
             view.setImage(img);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to load image {}", f, e);
             view.setImage(null);
         }
     }
@@ -336,16 +418,59 @@ public class ExtractorView extends ScrollPane {
     private Button createBrowseButton() {
         Button btnBrowse = new Button("Browse...");
         btnBrowse.setGraphic(new FontIcon(FontAwesome.FOLDER_OPEN));
-        btnBrowse.getStyleClass().add("button");
+        btnBrowse.getStyleClass().add(BUTTON);
         btnBrowse.setMaxWidth(Double.MAX_VALUE);
         btnBrowse.setOnAction(e -> openFilePicker());
         return btnBrowse;
     }
 
+    private Button createClearButton() {
+        Button btnClear = new Button();
+        btnClear.setGraphic(new FontIcon(FontAwesome.TIMES));
+        btnClear.getStyleClass().add(BUTTON);
+        btnClear.setTooltip(new Tooltip("Clear the loaded image"));
+        btnClear.setDisable(true);
+        btnClear.setOnAction(e -> clear());
+        return btnClear;
+    }
+
+    /** Back to the empty drop-zone state: no image, no values, nothing still loading. */
+    private void clear() {
+        if (currentTask != null) {
+            currentTask.cancel();
+            currentTask = null;
+        }
+        lastFile = null;
+        lastData = null;
+
+        previewImageView.setImage(null);
+        loadImageSafe(null);
+        fileNameLabel.setText("");
+        fileNameLabel.setTooltip(null);
+        fileNameLabel.setVisible(false);
+        fileNameLabel.setManaged(false);
+
+        promptText.clear();
+        negativePromptText.clear();
+        for (TextField field : List.of(modelVal, softwareVal, samplerVal, schedulerVal, stepsVal, cfgVal,
+                seedVal, sizeVal, fileSizeVal, denoiseVal, hiresFixVal, modelHashVal, controlNetVal)) {
+            field.setText("-");
+        }
+        lorasVal.setText("-");
+        updateOptionalCards();
+
+        rawButton.setDisable(true);
+        clearButton.setDisable(true);
+        if (this.getScene() != null) {
+            this.getScene().setCursor(javafx.scene.Cursor.DEFAULT);
+        }
+    }
+
     private Button createRawButton() {
-        Button btnRaw = new Button("Raw Metadata");
+        Button btnRaw = new Button("Raw");
+        btnRaw.setTooltip(new Tooltip("Show the raw metadata"));
         btnRaw.setGraphic(new FontIcon(FontAwesome.CODE));
-        btnRaw.getStyleClass().add("button");
+        btnRaw.getStyleClass().add(BUTTON);
         btnRaw.setMaxWidth(Double.MAX_VALUE);
 
         btnRaw.setOnAction(e -> {
@@ -368,7 +493,7 @@ public class ExtractorView extends ScrollPane {
 
             Button copyRawBtn = new Button("Copy Raw");
             copyRawBtn.setGraphic(new FontIcon(FontAwesome.COPY));
-            copyRawBtn.getStyleClass().add("button");
+            copyRawBtn.getStyleClass().add(BUTTON);
             copyRawBtn.setOnAction(ev -> {
                 Clipboard clipboard = Clipboard.getSystemClipboard();
                 ClipboardContent clipContent = new ClipboardContent();
@@ -378,7 +503,7 @@ public class ExtractorView extends ScrollPane {
             });
 
             Button closeBtn = new Button("Close Viewer");
-            closeBtn.getStyleClass().add("button");
+            closeBtn.getStyleClass().add(BUTTON);
             closeBtn.setOnAction(ev -> dialog.setResult(ButtonType.CLOSE));
 
             HBox actions = new HBox(10, copyRawBtn, closeBtn);
@@ -425,24 +550,26 @@ public class ExtractorView extends ScrollPane {
 
         Button copyBtn = new Button();
         copyBtn.setGraphic(new FontIcon(FontAwesome.COPY));
-        copyBtn.getStyleClass().add("button");
+        copyBtn.getStyleClass().add(BUTTON);
         copyBtn.setTooltip(new Tooltip("Copy to Clipboard"));
 
-        copyBtn.setOnAction(e -> {
-            Clipboard clipboard = Clipboard.getSystemClipboard();
-            ClipboardContent content = new ClipboardContent();
-            content.putString(area.getText());
-            clipboard.setContent(content);
-            flashToast(toast, title + " copied to clipboard");
-        });
+        copyBtn.setOnAction(e -> copyToClipboard(area.getText(), title));
 
         header.getChildren().addAll(label, copyBtn);
         area.setWrapText(true);
         area.setEditable(false);
         area.setPrefHeight(height);
+        keepFittedToContent(area, height, () -> promptMaxHeight);
 
         section.getChildren().addAll(header, area);
         return section;
+    }
+
+    private void copyToClipboard(String text, String what) {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        Clipboard.getSystemClipboard().setContent(content);
+        flashToast(toast, what + " copied to clipboard");
     }
 
     private TextField createSelectableField(String text) {
@@ -453,8 +580,7 @@ public class ExtractorView extends ScrollPane {
         return field;
     }
 
-    // Updated to accept generic Control (TextField or TextArea)
-    private VBox createStatCard(String title, Control valField, org.kordamp.ikonli.Ikon icon) {
+    private VBox createStatCard(String title, TextInputControl valField, org.kordamp.ikonli.Ikon icon) {
         VBox card = new VBox(5);
         card.getStyleClass().add("income-stats-box");
 
@@ -467,14 +593,48 @@ public class ExtractorView extends ScrollPane {
         titleLbl.getStyleClass().add("stat-label");
         titleLbl.setMinWidth(Region.USE_PREF_SIZE);
 
-        header.getChildren().addAll(fi, titleLbl);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button copyBtn = new Button();
+        copyBtn.setGraphic(new FontIcon(FontAwesome.COPY));
+        copyBtn.getStyleClass().add("copy-mini");
+        copyBtn.setTooltip(new Tooltip("Copy " + title));
+        copyBtn.setFocusTraversable(false);
+        copyBtn.setOnAction(e -> copyToClipboard(valField.getText(), title));
+        // Revealed on hover so the grid stays quiet, but never hidden from keyboard or screen readers.
+        copyBtn.opacityProperty().bind(javafx.beans.binding.Bindings.when(card.hoverProperty()).then(1.0).otherwise(0.0));
+
+        header.getChildren().addAll(fi, titleLbl, spacer, copyBtn);
         card.getChildren().addAll(header, valField);
 
         return card;
     }
 
+    private static void showIfPresent(VBox card, String value) {
+        boolean present = value != null && !value.isBlank();
+        card.setVisible(present);
+        card.setManaged(present);
+    }
+
+    /** Denoise, Hires. fix, Model hash and ControlNet only exist for some tools; their cards appear only when there is a value. */
+    private void updateOptionalCards() {
+        showIfPresent(denoiseCard, lastData == null ? null : lastData.get(KEY_DENOISE));
+        showIfPresent(hiresCard, lastData == null ? null : lastData.get(KEY_HIRES_FIX));
+        showIfPresent(modelHashCard, lastData == null ? null : lastData.get(KEY_MODEL_HASH));
+        showIfPresent(controlNetCard, lastData == null ? null : lastData.get(KEY_CONTROLNET));
+        boolean any = denoiseCard.isVisible() || hiresCard.isVisible()
+                || modelHashCard.isVisible() || controlNetCard.isVisible();
+        optionalRow.setVisible(any);
+        optionalRow.setManaged(any);
+    }
+
     public void process(File f) {
         this.lastFile = f;
+        fileNameLabel.setText(f.getName());
+        fileNameLabel.setTooltip(new Tooltip(f.getAbsolutePath()));
+        fileNameLabel.setVisible(true);
+        fileNameLabel.setManaged(true);
         promptText.setText("Parsing metadata...");
         if (this.getScene() != null) {
             this.getScene().setCursor(javafx.scene.Cursor.WAIT);
@@ -487,13 +647,14 @@ public class ExtractorView extends ScrollPane {
             }
         };
 
+        currentTask = extractionTask;
+        clearButton.setDisable(false);
+
         extractionTask.setOnSucceeded(e -> {
             lastData = extractionTask.getValue();
 
             promptText.setText(lastData.getOrDefault("Prompt", ""));
             negativePromptText.setText(lastData.getOrDefault("Negative", "None"));
-            autoSizeTextArea(promptText, 100, 320);
-            autoSizeTextArea(negativePromptText, 60, 320);
 
             modelVal.setText(lastData.getOrDefault("Model", "N/A"));
             softwareVal.setText(lastData.getOrDefault("Software", "Unknown"));
@@ -502,12 +663,14 @@ public class ExtractorView extends ScrollPane {
             stepsVal.setText(lastData.getOrDefault("Steps", "N/A"));
             cfgVal.setText(lastData.getOrDefault("CFG", "N/A"));
             seedVal.setText(lastData.getOrDefault("Seed", "N/A"));
-            autoSizeStatField(stepsVal, 50);
-            autoSizeStatField(cfgVal, 50);
-            autoSizeStatField(seedVal, 90);
             sizeVal.setText(lastData.getOrDefault("Resolution", "N/A"));
-            denoiseVal.setText(lastData.getOrDefault("Denoise", "N/A"));
-            hiresFixVal.setText(lastData.getOrDefault("Hires. fix", "Disabled"));
+            denoiseVal.setText(lastData.getOrDefault(KEY_DENOISE, ""));
+            hiresFixVal.setText(lastData.getOrDefault(KEY_HIRES_FIX, ""));
+            modelHashVal.setText(lastData.getOrDefault(KEY_MODEL_HASH, ""));
+            controlNetVal.setText(lastData.getOrDefault(KEY_CONTROLNET, ""));
+            updateOptionalCards();
+            rawButton.setDisable(!lastData.containsKey("Raw"));
+            fileSizeVal.setText(lastData.getOrDefault("FileSize", "N/A"));
             lorasVal.setText(lastData.getOrDefault("Loras", "None"));
 
             loadImageSafe(f);
@@ -520,18 +683,21 @@ public class ExtractorView extends ScrollPane {
         extractionTask.setOnFailed(e -> {
             Throwable ex = extractionTask.getException();
             promptText.setText("Error reading file: " + (ex != null ? ex.getMessage() : "Unknown error"));
-            autoSizeTextArea(promptText, 100, 320);
             modelVal.setText("Error");
+            rawButton.setDisable(true);
             if (this.getScene() != null) {
                 this.getScene().setCursor(javafx.scene.Cursor.DEFAULT);
             }
             if (ex != null) {
-                ex.printStackTrace();
+                log.error("Extraction failed for {}", f, ex);
             }
 
             loadImageSafe(f);
         });
 
-        new Thread(extractionTask).start();
+        // A daemon, so a read still running when the window closes cannot keep the process alive.
+        Thread worker = new Thread(extractionTask);
+        worker.setDaemon(true);
+        worker.start();
     }
 }

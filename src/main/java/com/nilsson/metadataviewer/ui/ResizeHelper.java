@@ -8,6 +8,9 @@ import javafx.stage.Stage;
 public class ResizeHelper {
     private static final int BORDER = 8;
 
+    private ResizeHelper() {
+    }
+
     public static void addResizeListener(Stage stage) {
         ResizeListener listener = new ResizeListener(stage);
 
@@ -38,7 +41,12 @@ public class ResizeHelper {
         private Cursor cursor = Cursor.DEFAULT;
 
         // Start variables
-        private double startScreenX, startScreenY, startW, startH, startX, startY;
+        private double startScreenX;
+        private double startScreenY;
+        private double startW;
+        private double startH;
+        private double startX;
+        private double startY;
 
         public ResizeListener(Stage stage) {
             this.stage = stage;
