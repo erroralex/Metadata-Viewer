@@ -54,3 +54,6 @@ drop-in-brain-main/
 
 ### IDE inspection settings (personal) ###
 .idea/inspectionProfiles/
+
+### jpackage input folder, filled by the release workflow ###
+/staging/
