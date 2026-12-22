@@ -40,6 +40,12 @@ class RegexBacktrackingTest {
     }
 
     @Test
+    void commonParse_manyUnclosedCivitaiBlocks_finishesQuickly() {
+        String text = "p\nSteps: 20, " + "Civitai resources: [ Civitai metadata: { ".repeat(SIZE / 40);
+        assertTimeoutPreemptively(BUDGET, () -> new CommonStrategy().parse(text));
+    }
+
+    @Test
     void comfyParse_manyUnclosedLoraTags_finishesQuickly() {
         String prompt = "<lora:a".repeat(SIZE / 7);
         assertTimeoutPreemptively(BUDGET, () -> comfyLoras(prompt));

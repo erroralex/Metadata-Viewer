@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: 23 passing (verified 2026-12-22)._
+_Last updated: 2026-12-22. Tests: 32 passing (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -36,9 +36,11 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 3. Next steps (in order)
 
-0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 started: 1.1 and 1.3 done
-   (`ComfyUILoopTest`), 1.4 done for `CommonStrategy` only; `ComfyUIStrategy:87` lora regex still open. 2.1 done (below). Next
-   1.2, 1.5 to 1.7; when a fix changes parser output, update the affected lines of `golden/metadata.jsonl`.
+0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 (parser correctness)
+   is done: 1.1 to 1.7, each with a test that failed first (1.6 and 1.7 were already correct, now pinned).
+   Next: phase 2.2 (optional local images test), phase 3 dry run of `build.yml`, phase 4 (SonarQube; restart the
+   session so the MCP server connects), phase 5 (measure startup). When a fix changes parser output, update the
+   affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
 1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
    `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
@@ -54,10 +56,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 4. Open problems
 
-- **Golden outputs cover raw metadata strings only** (`processRawMetadata`), not image decoding. Item 1.2
-  (`findBestMetadataChunk`) needs a test that builds an image, as the 1.1 test in `MetadataServiceTest` does.
-- **Close crash risk:** `System.exit(0)` skips JavaFX's normal shutdown and plausibly causes native JVM
-  crashes on close, worse with undecorated/transparent stages. The `primaryStage.close()` after it is dead code.
+- **Golden outputs cover raw metadata strings only** (`processRawMetadata`), not image decoding; image-level
+  behaviour is covered by the synthetic JPEG and PNG tests in `MetadataServiceTest`.
 - **Stale cache folders:** old `MetadataViewerPortable\<version>\` folders are never deleted. Low priority.
 - **`data/` directory** (`data/favorites/`, `data/settings.json`) is still tracked in git but nothing reads it.
   Needs a decision on removing it.

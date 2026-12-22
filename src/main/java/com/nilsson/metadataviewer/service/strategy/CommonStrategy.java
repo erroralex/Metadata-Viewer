@@ -72,8 +72,8 @@ public class CommonStrategy implements MetadataStrategy {
             parseCivitaiResources(remaining, results);
 
             // Clean up embedded JSON structures (e.g. Civitai resources, Civitai metadata) from remaining parameters
-            String cleanRemaining = remaining.replaceAll("Civitai resources:\\s*\\[.*?\\]", "")
-                                            .replaceAll("Civitai metadata:\\s*\\{.*?\\}", "");
+            String cleanRemaining = stripBlocks(stripBlocks(remaining, "Civitai resources:", '[', ']'),
+                    "Civitai metadata:", '{', '}');
 
             // Linear scan: "key: value" segments separated by commas (a regex here backtracks quadratically).
             for (String segment : cleanRemaining.split(",")) {
@@ -126,6 +126,37 @@ public class CommonStrategy implements MetadataStrategy {
             log.error("Failed to parse standard metadata block", e);
             throw new MetadataExtractionException("System failed to interpret generation parameters from text block.", e);
         }
+    }
+
+    /**
+     * Removes {@code label}, optional whitespace and everything up to the first {@code close} on the same
+     * line. A block that is not closed on its line stays. A scan, not a regex: a lazy pattern rescans the
+     * rest of the line for every unclosed block, which is quadratic.
+     */
+    private static String stripBlocks(String text, String label, char open, char close) {
+        StringBuilder out = new StringBuilder(text.length());
+        int copied = 0;
+        int unclosedUntil = -1;
+        int at = text.indexOf(label);
+        while (at != -1) {
+            int from = at + label.length();
+            while (from < text.length() && Character.isWhitespace(text.charAt(from))) from++;
+            int end = -1;
+            if (from < text.length() && text.charAt(from) == open && from >= unclosedUntil) {
+                int i = from + 1;
+                while (i < text.length() && text.charAt(i) != close && text.charAt(i) != '\n') i++;
+                if (i < text.length() && text.charAt(i) == close) end = i + 1;
+                else unclosedUntil = i;
+            }
+            if (end != -1 && at >= copied) {
+                out.append(text, copied, at);
+                copied = end;
+                at = text.indexOf(label, end);
+            } else {
+                at = text.indexOf(label, at + label.length());
+            }
+        }
+        return out.append(text, copied, text.length()).toString();
     }
 
     private void parseCivitaiResources(String text, Map<String, String> results) {
