@@ -57,3 +57,6 @@ drop-in-brain-main/
 
 ### jpackage input folder, filled by the release workflow ###
 /staging/
+
+### Old portable data folder, no longer read by the app ###
+/data/

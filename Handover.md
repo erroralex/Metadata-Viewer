@@ -70,8 +70,6 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 - **Golden outputs cover raw metadata strings only** (`processRawMetadata`), not image decoding; image-level
   behaviour is covered by the synthetic JPEG and PNG tests in `MetadataServiceTest`.
 - **Stale cache folders:** old `MetadataViewerPortable\<version>\` folders are never deleted. Low priority.
-- **`data/` directory** (`data/favorites/`, `data/settings.json`) is still tracked in git but nothing reads it.
-  Needs a decision on removing it.
 - **Model Hash and ControlNet** are only extracted for A1111/Forge; other sources show them only in the Raw
   Metadata inspector.
 - **No SVG asset pipeline:** brand-mark updates need a 1024x1024 PNG plus a multi-res ICO
