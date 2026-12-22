@@ -1,6 +1,6 @@
 # Handover
 
-_Last updated: 2026-12-22. Tests: 14 passing (verified 2026-12-22)._
+_Last updated: 2026-12-22. Tests: 21 passing (verified 2026-12-22)._
 
 **Contents:** [Goal](#1-goal) · [Where we are](#2-where-we-are) · [Next steps](#3-next-steps-in-order) · [Open problems](#4-open-problems) · [Decisions in force](#5-decisions-in-force)
 
@@ -36,9 +36,9 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 3. Next steps (in order)
 
-0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 started: 1.4 done for
-   `CommonStrategy` only; `ComfyUIStrategy:87` lora regex still open. Then 1.3, 2.1 golden outputs, 1.1, 1.2, 1.5 to 1.7.
-   Push `development`, create the `release` branch, protect `main` and `release` on GitHub (owner action).
+0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 started: 1.3 done
+   (`ComfyUILoopTest`), 1.4 done for `CommonStrategy` only; `ComfyUIStrategy:87` lora regex still open. Then 2.1
+   golden outputs, 1.1, 1.2, 1.5 to 1.7.
 1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
    `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
