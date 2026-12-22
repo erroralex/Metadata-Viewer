@@ -12,6 +12,8 @@
 
 ## Workflow
 
+- At the start of each session, read `Handover.md` at the project root if it
+  exists; it holds the current state, next steps, and decisions in force.
 - Before non-trivial changes (3+ steps), write the plan as a task list using your
   tool's built-in todo/task list; if it has none, post a Markdown checklist in
   chat. Keep it current: one item in progress at a time, tick items off once
