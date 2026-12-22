@@ -43,7 +43,7 @@ class RecordedMetadataTest {
     void parsersMatchRecordedOutput() throws IOException {
         List<String> lines = Files.readAllLines(RECORDINGS, StandardCharsets.UTF_8);
         if (Boolean.getBoolean("golden.record")) {
-            record(lines);
+            recordOutputs(lines);
             return;
         }
 
@@ -59,7 +59,7 @@ class RecordedMetadataTest {
         assertEquals("", String.join("\n", differences));
     }
 
-    private void record(List<String> lines) throws IOException {
+    private void recordOutputs(List<String> lines) throws IOException {
         List<String> recorded = new ArrayList<>();
         for (String line : lines) {
             JsonNode recording = mapper.readTree(line);

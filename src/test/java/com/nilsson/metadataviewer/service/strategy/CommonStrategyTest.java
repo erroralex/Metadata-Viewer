@@ -12,10 +12,12 @@ class CommonStrategyTest {
 
     @Test
     void parse_extractsA1111Params() {
-        String text = "a photo of a cat\nNegative prompt: blurry, low quality\n"
-                + "Steps: 24, Sampler: DPM++ 2M Karras, CFG scale: 6.5, Seed: 987654321, "
-                + "Size: 768x1152, Model: sd_xl_base_1.0, Model hash: 31e35c80fc, "
-                + "Denoising strength: 0.4, Hires upscale: 2";
+        String text = """
+                a photo of a cat
+                Negative prompt: blurry, low quality
+                Steps: 24, Sampler: DPM++ 2M Karras, CFG scale: 6.5, Seed: 987654321, \
+                Size: 768x1152, Model: sd_xl_base_1.0, Model hash: 31e35c80fc, \
+                Denoising strength: 0.4, Hires upscale: 2""";
 
         Map<String, String> result = strategy.parse(text);
 
@@ -48,10 +50,12 @@ class CommonStrategyTest {
 
     @Test
     void parse_readsModelAndLorasFromCivitaiResources() {
-        String text = "inksketch, a lively piece of cheese\nNegative prompt: \n"
-                + "Steps: 25, Sampler: Undefined, CFG scale: 3.5, Seed: 445954347, Size: 1024x1024, Clip skip: 2, "
-                + "Civitai resources: [{\"type\":\"checkpoint\",\"modelVersionId\":691639,\"modelName\":\"FLUX\",\"modelVersionName\":\"Dev\"},"
-                + "{\"type\":\"lora\",\"weight\":0.55,\"modelVersionId\":978472,\"modelName\":\"OB Portrait\",\"modelVersionName\":\"v2.0\"}]";
+        String text = """
+                inksketch, a lively piece of cheese
+                Negative prompt:\s
+                Steps: 25, Sampler: Undefined, CFG scale: 3.5, Seed: 445954347, Size: 1024x1024, Clip skip: 2, \
+                Civitai resources: [{"type":"checkpoint","modelVersionId":691639,"modelName":"FLUX","modelVersionName":"Dev"},\
+                {"type":"lora","weight":0.55,"modelVersionId":978472,"modelName":"OB Portrait","modelVersionName":"v2.0"}]""";
 
         Map<String, String> result = strategy.parse(text);
 

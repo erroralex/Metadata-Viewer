@@ -41,7 +41,7 @@ class MetadataServiceTest {
     }
 
     @Test
-    void processRawMetadata_detectsA1111TextBlock(@TempDir Path tempDir) {
+    void processRawMetadata_detectsA1111TextBlock() {
         String raw = "a cat on a windowsill\nSteps: 15, Sampler: Euler a, CFG scale: 6, Seed: 1";
         Map<String, String> result = service.processRawMetadata(raw);
 
