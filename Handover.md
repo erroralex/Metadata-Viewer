@@ -39,18 +39,17 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 0. **Port Library fixes** (`docs/plans/plan-2026-12-22-port-library-fixes.md`). Phase 1 (parser correctness)
    is done: 1.1 to 1.7, each with a test that failed first (1.6 and 1.7 were already correct, now pinned).
    2.2 done: `LocalImagesTest` (81 images from `D:\AI\Output` recorded locally; run with
-   `-Dimages.dir=D:\AI\Output`). Next: phase 3 dry run of `build.yml`, phase 4 (SonarQube; restart the
-   session so the MCP server connects), phase 5 (measure startup). When a fix changes parser output, update the
+   `-Dimages.dir=D:\AI\Output`). 3 done: the `build.yml` dry run passed on all three OSes (2026-12-22).
+   Next: phase 4 (`sonar-project.properties` is in; run `/mcp` to reconnect `sonarqube`, then scan), phase 5 (measure
+   startup; 5.4 is done). When a fix changes parser output, update the
    affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
 1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
    `github.com/erroralex`, Settings shows no big logo, footer blends with the panel above it.
-2. **Download and run the v1.2.5 Windows exe twice**: no console window, per-version cache extracts,
+2. **Download and run the v1.2.5 Windows exe twice** (and close it with the X button, it should exit cleanly): no console window, per-version cache extracts,
    shortcut icon and About version are current, and a long prompt exercises the responsive/auto-grow layout.
-3. **Fix `System.exit(0)` on close** (`MetadataApp` close callback passed into `CustomTitleBar`): drop it and
-   rely on `primaryStage.close()`; check close-then-reopen under the IntelliJ run configuration.
-4. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
-5. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
+3. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
+4. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
    file, only if users ask.
 
 ---
@@ -85,6 +84,9 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
   `SettingsDialog`); never hardcode it.
+- **2026-12 No `System.exit` on close:** the X button calls `primaryStage.close()` and JavaFX's implicit exit ends the
+  app; the extraction thread is a daemon so it cannot keep the JVM alive. Checked by closing the built jar's window
+  (exit code 0); nobody has clicked the X button itself yet.
 - **2026-12 Branches follow Latent Library:** `development` -> `main` -> `release`; a push to `release` publishes
   (replaces the old `v*` tag trigger). See AGENTS.md.
 - **Git flow:** work on `development`, merge into `main`. Anything committed directly to `main` silently drifts

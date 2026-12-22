@@ -31,11 +31,7 @@ public class MetadataApp extends Application {
             primaryStage.initStyle(StageStyle.UNDECORATED);
 
             ExtractorView extractorView = new ExtractorView();
-            CustomTitleBar titleBar = new CustomTitleBar(
-                    primaryStage,
-                    () -> System.exit(0),
-                    () -> SettingsDialog.show(primaryStage)
-            );
+            CustomTitleBar titleBar = new CustomTitleBar(primaryStage, () -> SettingsDialog.show(primaryStage));
 
             HBox footer = new HBox(DevCredit.create());
             footer.getStyleClass().add("app-footer");

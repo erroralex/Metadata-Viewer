@@ -532,6 +532,9 @@ public class ExtractorView extends ScrollPane {
             loadImageSafe(f);
         });
 
-        new Thread(extractionTask).start();
+        // A daemon, so a read still running when the window closes cannot keep the process alive.
+        Thread worker = new Thread(extractionTask);
+        worker.setDaemon(true);
+        worker.start();
     }
 }

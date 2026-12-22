@@ -22,7 +22,7 @@ public class CustomTitleBar extends HBox {
     // Sensitivity for snapping (how close to the edge you must drag)
     private static final double SNAP_THRESHOLD = 20.0;
 
-    public CustomTitleBar(Stage primaryStage, Runnable onExitCleanup, Runnable onSettings) {
+    public CustomTitleBar(Stage primaryStage, Runnable onSettings) {
         this.getStyleClass().add("custom-title-bar");
         this.setAlignment(Pos.CENTER_LEFT);
         this.setPrefHeight(52);
@@ -57,10 +57,8 @@ public class CustomTitleBar extends HBox {
         Button closeBtn = new Button();
         closeBtn.setGraphic(new FontIcon(FontAwesome.TIMES));
         closeBtn.getStyleClass().addAll("window-button", "window-close");
-        closeBtn.setOnAction(e -> {
-            if (onExitCleanup != null) onExitCleanup.run();
-            primaryStage.close();
-        });
+        // Closing the last window ends the JavaFX application; System.exit would skip its shutdown.
+        closeBtn.setOnAction(e -> primaryStage.close());
 
         HBox windowControls = new HBox(6, settingsBtn, minimizeBtn, maximizeBtn, closeBtn);
         windowControls.setAlignment(Pos.CENTER_RIGHT);
