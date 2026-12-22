@@ -5,6 +5,8 @@ This document tracks recent changes, current context, and next steps for AI and 
 
 ## Recent Changes
 
+- Added task-list rule to AGENTS.md Workflow: agents keep a live todo list for 3+ step tasks.
+
 ### v1.2.5 released
 - Bumped `pom.xml` to `1.2.5` and updated the jar-filename references in `AGENTS.md`, `CONTRIBUTING.md`,
   and `Package CMD.md` to match, per the versioning convention from prior releases.

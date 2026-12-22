@@ -12,8 +12,11 @@
 
 ## Workflow
 
-- Before non-trivial changes: state your plan in 2–5 bullet points, then implement.
-  If requirements are ambiguous, ask — don't guess.
+- Before non-trivial changes (3+ steps), write the plan as a task list using your
+  tool's built-in todo/task list; if it has none, post a Markdown checklist in
+  chat. Keep it current: one item in progress at a time, tick items off once
+  verified, add newly discovered work as items. Skip it for one-step tasks.
+  If requirements are ambiguous, ask; don't guess.
 - Work in small, verifiable steps. One logical change at a time.
 - Write or update the test for a behavior change **before or with** the code,
   never "later".
