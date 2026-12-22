@@ -41,6 +41,11 @@ public class ExtractorView extends ScrollPane {
     private static final String DROP_ZONE = "drop-zone";
     private static final String DROP_ZONE_ACTIVE = "drop-zone-active";
     private static final String BUTTON = "button";
+    // Metadata keys the parsers write; the optional cards use the same text as their title.
+    private static final String KEY_CONTROLNET = "ControlNet";
+    private static final String KEY_DENOISE = "Denoise";
+    private static final String KEY_HIRES_FIX = "Hires. fix";
+    private static final String KEY_MODEL_HASH = "Model Hash";
 
 
     private final MetadataService service = new MetadataService();
@@ -165,9 +170,9 @@ public class ExtractorView extends ScrollPane {
         fitCardToText(fileSizeCard, fileSizeVal, row3, CARD_MIN_WIDTH);
 
         modelHashCard = createStatCard("Model hash", modelHashVal, FontAwesome.HASHTAG);
-        controlNetCard = createStatCard("ControlNet", controlNetVal, FontAwesome.SITEMAP);
-        denoiseCard = createStatCard("Denoise", denoiseVal, FontAwesome.TINT);
-        hiresCard = createStatCard("Hires. fix", hiresFixVal, FontAwesome.EXPAND);
+        controlNetCard = createStatCard(KEY_CONTROLNET, controlNetVal, FontAwesome.SITEMAP);
+        denoiseCard = createStatCard(KEY_DENOISE, denoiseVal, FontAwesome.TINT);
+        hiresCard = createStatCard(KEY_HIRES_FIX, hiresFixVal, FontAwesome.EXPAND);
         optionalRow = new FlowPane(12, 12, denoiseCard, hiresCard, modelHashCard, controlNetCard);
         fitCardToText(denoiseCard, denoiseVal, optionalRow, CARD_MIN_WIDTH);
         fitCardToText(hiresCard, hiresFixVal, optionalRow, CARD_MIN_WIDTH);
@@ -230,7 +235,7 @@ public class ExtractorView extends ScrollPane {
 
     private static final Font STAT_VALUE_FONT = Font.font(null, FontWeight.BOLD, 19.6);
     /** Card padding (15 each side) + border (1 each side) + room for the caret. */
-    private static final double CARD_CHROME = 2 * 15 + 2 + 12;
+    private static final double CARD_CHROME = 2 * 15.0 + 2 + 12;
 
     /**
      * Sizes a stat card to the text it holds, so a long value (model name, sampler)
@@ -614,10 +619,10 @@ public class ExtractorView extends ScrollPane {
 
     /** Denoise, Hires. fix, Model hash and ControlNet only exist for some tools; their cards appear only when there is a value. */
     private void updateOptionalCards() {
-        showIfPresent(denoiseCard, lastData == null ? null : lastData.get("Denoise"));
-        showIfPresent(hiresCard, lastData == null ? null : lastData.get("Hires. fix"));
-        showIfPresent(modelHashCard, lastData == null ? null : lastData.get("Model Hash"));
-        showIfPresent(controlNetCard, lastData == null ? null : lastData.get("ControlNet"));
+        showIfPresent(denoiseCard, lastData == null ? null : lastData.get(KEY_DENOISE));
+        showIfPresent(hiresCard, lastData == null ? null : lastData.get(KEY_HIRES_FIX));
+        showIfPresent(modelHashCard, lastData == null ? null : lastData.get(KEY_MODEL_HASH));
+        showIfPresent(controlNetCard, lastData == null ? null : lastData.get(KEY_CONTROLNET));
         boolean any = denoiseCard.isVisible() || hiresCard.isVisible()
                 || modelHashCard.isVisible() || controlNetCard.isVisible();
         optionalRow.setVisible(any);
@@ -659,10 +664,10 @@ public class ExtractorView extends ScrollPane {
             cfgVal.setText(lastData.getOrDefault("CFG", "N/A"));
             seedVal.setText(lastData.getOrDefault("Seed", "N/A"));
             sizeVal.setText(lastData.getOrDefault("Resolution", "N/A"));
-            denoiseVal.setText(lastData.getOrDefault("Denoise", ""));
-            hiresFixVal.setText(lastData.getOrDefault("Hires. fix", ""));
-            modelHashVal.setText(lastData.getOrDefault("Model Hash", ""));
-            controlNetVal.setText(lastData.getOrDefault("ControlNet", ""));
+            denoiseVal.setText(lastData.getOrDefault(KEY_DENOISE, ""));
+            hiresFixVal.setText(lastData.getOrDefault(KEY_HIRES_FIX, ""));
+            modelHashVal.setText(lastData.getOrDefault(KEY_MODEL_HASH, ""));
+            controlNetVal.setText(lastData.getOrDefault(KEY_CONTROLNET, ""));
             updateOptionalCards();
             rawButton.setDisable(!lastData.containsKey("Raw"));
             fileSizeVal.setText(lastData.getOrDefault("FileSize", "N/A"));

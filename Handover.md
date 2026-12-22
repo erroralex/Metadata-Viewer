@@ -46,7 +46,7 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
    2.2 done: `LocalImagesTest` (81 images from `D:\AI\Output` recorded locally; run with
    `-Dimages.dir=D:\AI\Output`). 3 done: the `build.yml` dry run passed on all three OSes (2026-12-22).
    4 done: scanned with the Maven scanner (AGENTS.md, Testing) and fixed with Library's backend fix (`793c56e`)
-   plus UI and test cleanups: 95 open issues down to 2 (both deliberate, see `docs/sonarqube/`, local). Not yet
+   plus UI and test cleanups: 95 open issues down to 1 (deliberate, see `docs/sonarqube/`, local; rescanned after the UI pass). Not yet
    done: re-run the scan after the next parser change; JaCoCo is not wired in, so coverage reads 0%.
    5 done: cold start to first window is a median 0.97 s for both the jpackage app-image and the extracted
    portable cache (5 runs each, 2026-12-22), so 5.2 (zip instead of NSIS) and 5.3 (`-Xshare`) are not worth it. The
@@ -74,8 +74,8 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   of `JPS_DynamicPromptConcatenate`, the delimiter of `Text Concatenate (JPS)`, rgthree `Any Switch` (first input) and
   `StringReplace`. Other custom join, switch or replace nodes are still read by widget text or input order. Library
   has the same gap and has not had this fix.
-- **Two SonarQube issues left on purpose:** `java:S6916` in `NovelAIStrategy` (a string pattern guard reads worse
-  than the `if`) and `java:S1450` on `ExtractorView.lastFile` (it must be a field).
+- **One SonarQube issue left on purpose:** `java:S6916` in `NovelAIStrategy` (a string pattern guard reads worse
+  than the `if`). `java:S1450` on `ExtractorView.lastFile` no longer fires (rescan 2026-12-22).
 - **UI changes of the Sonar pass are untested by a person:** title-bar drag/snap (moved into
   `installWindowDragging`), window resize, and error logging now go through slf4j instead of `printStackTrace`.
   The jar was only started and left running 8 seconds.
