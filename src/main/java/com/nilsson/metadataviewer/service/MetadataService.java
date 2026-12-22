@@ -45,6 +45,12 @@ public class MetadataService {
 
     private static final Logger logger = LoggerFactory.getLogger(MetadataService.class);
 
+    private static final String KEY_PROMPT = "Prompt";
+    private static final String KEY_SOFTWARE = "Software";
+    private static final String UNKNOWN = "Unknown";
+    private static final String STEPS_PREFIX = "Steps:";
+    private static final String JSON_FIELD_PROMPT = "prompt";
+    private static final String SOFTWARE_COMFYUI = "ComfyUI";
     private static final String UNICODE_NAME = "UNICODE\0";
     private static final String PNG_PARAMETERS = "parameters: ";
 
@@ -89,7 +95,7 @@ public class MetadataService {
         Map<String, String> results = new HashMap<>();
 
         if (rawData == null || rawData.isEmpty()) {
-            results.put("Prompt", "No metadata found in this image.");
+            results.put(KEY_PROMPT, "No metadata found in this image.");
             return results;
         }
 
@@ -97,15 +103,15 @@ public class MetadataService {
         String trimmed = rawData.trim();
 
         if (trimmed.startsWith("{") ||
-                (trimmed.startsWith("\"") && trimmed.contains("\"prompt\""))) {
+                (trimmed.startsWith("\"") && trimmed.contains("\"" + JSON_FIELD_PROMPT + "\""))) {
             parseJsonMetadata(trimmed, results);
-        } else if (rawData.contains("Steps:") &&
+        } else if (rawData.contains(STEPS_PREFIX) &&
                 (rawData.contains("Sampler:") || rawData.contains("Schedule type:"))) {
             results.putAll(textParamsParser.parse(rawData));
-            results.put("Software", "A1111 / Forge");
+            results.put(KEY_SOFTWARE, "A1111 / Forge");
         } else {
-            results.put("Prompt", rawData);
-            results.put("Software", "Unknown");
+            results.put(KEY_PROMPT, rawData);
+            results.put(KEY_SOFTWARE, UNKNOWN);
         }
 
         return results;
@@ -125,54 +131,70 @@ public class MetadataService {
         results.put("FileSize", sizeStr);
     }
 
+    /** Width and height as far as they have been read. */
+    private static final class Dimensions {
+        private int width;
+        private int height;
+    }
+
     private void extractPhysicalDimensions(File file, Map<String, String> results) {
         if (file == null || !file.exists()) return;
-        int width = 0;
-        int height = 0;
 
+        Dimensions size = new Dimensions();
+        readTagDimensions(file, size);
+        readImageDimensions(file, size);
+
+        if (size.width > 0 && size.height > 0) {
+            results.put("Resolution", size.width + "x" + size.height);
+        }
+    }
+
+    private void readTagDimensions(File file, Dimensions size) {
         try {
             Metadata metadata = ImageMetadataReader.readMetadata(file);
             for (Directory directory : metadata.getDirectories()) {
                 for (Tag tag : directory.getTags()) {
-                    String name = tag.getTagName().toLowerCase();
-                    String desc = tag.getDescription();
-                    if (desc == null || desc.isEmpty()) continue;
-                    if (name.contains("thumbnail") || name.contains("resolution")) continue;
-
-                    String valStr = desc.split(" ")[0];
-                    if (!valStr.matches("\\d+")) continue;
-
-                    int val = Integer.parseInt(valStr);
-                    if (val <= 0) continue;
-
-                    if (name.contains("width") && val > width) width = val;
-                    if (name.contains("height") && val > height) height = val;
+                    applyDimensionTag(tag, size);
                 }
             }
         } catch (Exception e) {
             logger.debug("Failed to read metadata using ImageMetadataReader for {}: {}", file.getName(), e.getMessage());
         }
+    }
 
+    private void applyDimensionTag(Tag tag, Dimensions size) {
+        String name = tag.getTagName().toLowerCase();
+        String desc = tag.getDescription();
+        if (desc == null || desc.isEmpty()) return;
+        if (name.contains("thumbnail") || name.contains("resolution")) return;
+
+        String valStr = desc.split(" ")[0];
+        if (!valStr.matches("\\d+")) return;
+
+        int val = Integer.parseInt(valStr);
+        if (val <= 0) return;
+
+        if (name.contains("width") && val > size.width) size.width = val;
+        if (name.contains("height") && val > size.height) size.height = val;
+    }
+
+    /** What ImageIO reports takes the place of what the tags say. */
+    private void readImageDimensions(File file, Dimensions size) {
         try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
-            if (in != null) {
-                Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-                if (readers.hasNext()) {
-                    ImageReader reader = readers.next();
-                    try {
-                        reader.setInput(in);
-                        width = reader.getWidth(0);
-                        height = reader.getHeight(0);
-                    } finally {
-                        reader.dispose();
-                    }
+            if (in == null) return;
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (readers.hasNext()) {
+                ImageReader reader = readers.next();
+                try {
+                    reader.setInput(in);
+                    size.width = reader.getWidth(0);
+                    size.height = reader.getHeight(0);
+                } finally {
+                    reader.dispose();
                 }
             }
         } catch (Exception e) {
             logger.debug("Failed to read dimensions using ImageIO for {}: {}", file.getName(), e.getMessage());
-        }
-
-        if (width > 0 && height > 0) {
-            results.put("Resolution", width + "x" + height);
         }
     }
 
@@ -181,39 +203,10 @@ public class MetadataService {
             return null;
         }
 
-        List<String> candidates = new ArrayList<>();
-
-        try {
-            Metadata metadata = ImageMetadataReader.readMetadata(file);
-            for (Directory directory : metadata.getDirectories()) {
-                for (Tag tag : directory.getTags()) {
-                    String text = describe(directory, tag);
-                    if (text == null) continue;
-                    // A PNG text chunk is described as "keyword: value"; A1111's keyword is not the prompt.
-                    String desc = text.startsWith(PNG_PARAMETERS) ? text.substring(PNG_PARAMETERS.length()) : text;
-
-                    String tagName = tag.getTagName().toLowerCase();
-
-                    if (tagName.contains("parameters") ||
-                            tagName.contains("user comment") ||
-                            desc.contains("Steps:")) {
-                        candidates.add(desc);
-                    } else if (desc.contains("{")) {
-                        int braceIndex = desc.indexOf("{");
-                        if (braceIndex != -1) {
-                            candidates.add(desc.substring(braceIndex).trim());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            logger.debug("Failed to extract metadata chunks for {}: {}", file.getName(), e.getMessage());
-        }
-
         String bestChunk = null;
         int bestScore = -1;
 
-        for (String chunk : candidates) {
+        for (String chunk : findMetadataChunks(file)) {
             int score = scoreChunk(chunk);
             if (score > bestScore) {
                 bestScore = score;
@@ -222,6 +215,34 @@ public class MetadataService {
         }
 
         return bestChunk;
+    }
+
+    /** The tag texts that may hold generation parameters. */
+    private List<String> findMetadataChunks(File file) {
+        List<String> candidates = new ArrayList<>();
+        try {
+            Metadata metadata = ImageMetadataReader.readMetadata(file);
+            for (Directory directory : metadata.getDirectories()) {
+                for (Tag tag : directory.getTags()) {
+                    String chunk = toChunk(tag.getTagName().toLowerCase(), describe(directory, tag));
+                    if (chunk != null) candidates.add(chunk);
+                }
+            }
+        } catch (Exception e) {
+            logger.debug("Failed to extract metadata chunks for {}: {}", file.getName(), e.getMessage());
+        }
+        return candidates;
+    }
+
+    private String toChunk(String tagName, String text) {
+        if (text == null) return null;
+        // A PNG text chunk is described as "keyword: value"; A1111's keyword is not the prompt.
+        String desc = text.startsWith(PNG_PARAMETERS) ? text.substring(PNG_PARAMETERS.length()) : text;
+        if (tagName.contains("parameters") || tagName.contains("user comment") || desc.contains(STEPS_PREFIX)) {
+            return desc;
+        }
+        int braceIndex = desc.indexOf('{');
+        return braceIndex == -1 ? null : desc.substring(braceIndex).trim();
     }
 
     /**
@@ -254,68 +275,68 @@ public class MetadataService {
         if (chunk == null) return 0;
         if (chunk.contains("sui_image_params")) return 100;
         if (chunk.matches("(?s).*\\{\\s*\"\\d+\"\\s*:\\s*\\{.*")) return 90;
-        if (chunk.contains("Steps:") && chunk.contains("Sampler:")) return 80;
+        if (chunk.contains(STEPS_PREFIX) && chunk.contains("Sampler:")) return 80;
         if (chunk.contains("\"nodes\"") && chunk.contains("\"links\"")) return 10;
         return 0;
     }
 
     private void parseJsonMetadata(String json, Map<String, String> results) {
         try {
-            String cleanJson = json;
+            JsonNode root = mapper.readTree(cleanJson(json));
 
-            int lastBrace = cleanJson.lastIndexOf("}");
-            if (lastBrace != -1 && lastBrace < cleanJson.length() - 1) {
-                cleanJson = cleanJson.substring(0, lastBrace + 1);
-            }
-
-            if (cleanJson.startsWith("\"")) {
-                cleanJson = cleanJson
-                        .substring(1, cleanJson.length() - 1)
-                        .replace("\\\"", "\"");
-            }
-
-            JsonNode root = mapper.readTree(cleanJson);
-
-            String software = "Unknown";
-            if (root.has("sui_image_params")) software = "SwarmUI";
-            else if (root.has("meta") && root.get("meta").has("invokeai_metadata")) software = "InvokeAI";
-            else if (root.has("uc")) software = "NovelAI";
-            else {
-                if (root.has("prompt") && root.get("prompt").isObject()) {
-                    JsonNode promptNode = root.get("prompt");
-                    Iterator<String> promptKeys = promptNode.fieldNames();
-                    if (promptKeys.hasNext()) {
-                        String firstPk = promptKeys.next();
-                        if (firstPk.matches("\\d+") && promptNode.get(firstPk).has("class_type")) {
-                            software = "ComfyUI";
-                        }
-                    }
-                }
-
-                if ("Unknown".equals(software)) {
-                    Iterator<String> keys = root.fieldNames();
-                    if (keys.hasNext()) {
-                        String firstKey = keys.next();
-                        if (firstKey.matches("\\d+") && root.get(firstKey).has("class_type")) {
-                            software = "ComfyUI";
-                        } else if (root.has("nodes") && root.has("links")) {
-                            software = "ComfyUI (Workflow)";
-                        }
-                    }
-                }
-            }
-
-            results.put("Software", software);
+            String software = detectSoftware(root);
+            results.put(KEY_SOFTWARE, software);
 
             findKeysRecursively(root, results, software);
 
-            if (!results.containsKey("Prompt") || results.get("Prompt").isEmpty()) {
-                results.put("Prompt", findLongestText(root));
+            if (!results.containsKey(KEY_PROMPT) || results.get(KEY_PROMPT).isEmpty()) {
+                results.put(KEY_PROMPT, findLongestText(root));
             }
         } catch (Exception e) {
             logger.warn("JSON parsing error for provided metadata: {}", e.getMessage());
-            results.put("Prompt", "Error parsing JSON: " + e.getMessage());
+            results.put(KEY_PROMPT, "Error parsing JSON: " + e.getMessage());
         }
+    }
+
+    /** Drops what follows the last brace, and the quotes around a JSON block stored as a string. */
+    private String cleanJson(String json) {
+        String cleanJson = json;
+
+        int lastBrace = cleanJson.lastIndexOf('}');
+        if (lastBrace != -1 && lastBrace < cleanJson.length() - 1) {
+            cleanJson = cleanJson.substring(0, lastBrace + 1);
+        }
+
+        if (cleanJson.startsWith("\"")) {
+            cleanJson = cleanJson
+                    .substring(1, cleanJson.length() - 1)
+                    .replace("\\\"", "\"");
+        }
+        return cleanJson;
+    }
+
+    private String detectSoftware(JsonNode root) {
+        if (root.has("sui_image_params")) return "SwarmUI";
+        if (root.has("meta") && root.get("meta").has("invokeai_metadata")) return "InvokeAI";
+        if (root.has("uc")) return "NovelAI";
+        if (hasComfyPrompt(root)) return SOFTWARE_COMFYUI;
+
+        Iterator<String> keys = root.fieldNames();
+        if (!keys.hasNext()) return UNKNOWN;
+        String firstKey = keys.next();
+        if (isApiNode(firstKey, root)) return SOFTWARE_COMFYUI;
+        return root.has("nodes") && root.has("links") ? "ComfyUI (Workflow)" : UNKNOWN;
+    }
+
+    private boolean hasComfyPrompt(JsonNode root) {
+        if (!root.has(JSON_FIELD_PROMPT) || !root.get(JSON_FIELD_PROMPT).isObject()) return false;
+        JsonNode promptNode = root.get(JSON_FIELD_PROMPT);
+        Iterator<String> promptKeys = promptNode.fieldNames();
+        return promptKeys.hasNext() && isApiNode(promptKeys.next(), promptNode);
+    }
+
+    private boolean isApiNode(String key, JsonNode parent) {
+        return key.matches("\\d+") && parent.get(key).has("class_type");
     }
 
     private void findKeysRecursively(JsonNode node, Map<String, String> results, String software) {
@@ -325,7 +346,7 @@ public class MetadataService {
                 Map.Entry<String, JsonNode> entry = fields.next();
 
                 for (MetadataStrategy strategy : jsonStrategies) {
-                    if (software.contains("ComfyUI") && !(strategy instanceof ComfyUIStrategy)) {
+                    if (software.contains(SOFTWARE_COMFYUI) && !(strategy instanceof ComfyUIStrategy)) {
                         continue;
                     }
                     strategy.extract(
@@ -363,7 +384,7 @@ public class MetadataService {
                 return javafx.embed.swing.SwingFXUtils.toFXImage(bImg, null);
             }
         } catch (Exception e) {
-            System.err.println("ImageIO failed for " + file.getName() + ": " + e.getMessage());
+            logger.warn("ImageIO failed for {}: {}", file.getName(), e.getMessage());
         }
         return new javafx.scene.image.Image(file.toURI().toString());
     }

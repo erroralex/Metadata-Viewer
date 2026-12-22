@@ -79,6 +79,12 @@ parts they name.
 
 - Real-image check (local only): `mvn test -Dtest=LocalImagesTest -Dimages.dir=<folder>`; re-record with
   `-Dimages.record=true` after an intended output change. Recording lives in gitignored `test-images/recorded.json`.
+- SonarQube scan (local Docker server at `http://localhost:9000`, project key `metadata-viewer`; token in the
+  `SONAR_TOKEN` environment variable, never put it on the command line or in files). The Maven plugin does not read
+  `sonar-project.properties`, so pass the settings as `-D` flags:
+  `mvn -B test-compile dependency:copy-dependencies`, then
+  `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.host.url=http://localhost:9000 -Dsonar.projectKey=metadata-viewer -Dsonar.projectName=MetaDataViewer -Dsonar.sourceEncoding=UTF-8 -Dsonar.java.source=21 "-Dsonar.exclusions=src/main/resources/screenshots/**,target/**" "-Dsonar.java.libraries=target/dependency/*.jar" "-Dsonar.java.test.libraries=target/dependency/*.jar,target/classes"`.
+  Results: `http://localhost:9000/dashboard?id=metadata-viewer`. Write triage notes to `docs/sonarqube/`.
 - Every bugfix gets a regression test that fails before the fix and passes after.
 - Test behavior through public interfaces, not implementation details.
 - Never delete, skip, or weaken a test to make a change pass. If a test seems wrong,

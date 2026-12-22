@@ -40,8 +40,10 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
    is done: 1.1 to 1.7, each with a test that failed first (1.6 and 1.7 were already correct, now pinned).
    2.2 done: `LocalImagesTest` (81 images from `D:\AI\Output` recorded locally; run with
    `-Dimages.dir=D:\AI\Output`). 3 done: the `build.yml` dry run passed on all three OSes (2026-12-22).
-   Next: phase 4 (`sonar-project.properties` is in; run `/mcp` to reconnect `sonarqube`, then scan), phase 5 (measure
-   startup; 5.4 is done). When a fix changes parser output, update the
+   4 done: scanned with the Maven scanner (AGENTS.md, Testing) and fixed with Library's backend fix (`793c56e`)
+   plus UI and test cleanups: 95 open issues down to 2 (both deliberate, see `docs/sonarqube/`, local). Not yet
+   done: re-run the scan after the next parser change; JaCoCo is not wired in, so coverage reads 0%.
+   Next: phase 5 (measure startup; 5.4 is done). When a fix changes parser output, update the
    affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
 1. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
    empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
@@ -56,6 +58,11 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 4. Open problems
 
+- **Two SonarQube issues left on purpose:** `java:S6916` in `NovelAIStrategy` (a string pattern guard reads worse
+  than the `if`) and `java:S1450` on `ExtractorView.lastFile` (it must be a field).
+- **UI changes of the Sonar pass are untested by a person:** title-bar drag/snap (moved into
+  `installWindowDragging`), window resize, and error logging now go through slf4j instead of `printStackTrace`.
+  The jar was only started and left running 8 seconds.
 - **Golden outputs cover raw metadata strings only** (`processRawMetadata`), not image decoding; image-level
   behaviour is covered by the synthetic JPEG and PNG tests in `MetadataServiceTest`.
 - **Stale cache folders:** old `MetadataViewerPortable\<version>\` folders are never deleted. Low priority.
@@ -84,6 +91,10 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
   icon cache doesn't serve a stale icon.
 - **Version string comes from the jar manifest** (`Implementation-Version` via maven-shade, read in
   `SettingsDialog`); never hardcode it.
+- **2026-12 Lint-driven fixes to parsing code are verified, not trusted:** `mvn test` (269 recorded outputs) and
+  `LocalImagesTest` on real images must match before and after, because Library once lost a parser fallback to a
+  "mechanical" cleanup. Viewer's `CommonStrategy.stripBlocks` and parameter loop deliberately differ from Library's
+  regex version; do not re-merge Library's file over it.
 - **2026-12 No `System.exit` on close:** the X button calls `primaryStage.close()` and JavaFX's implicit exit ends the
   app; the extraction thread is a daemon so it cannot keep the JVM alive. Checked by closing the built jar's window
   (exit code 0); nobody has clicked the X button itself yet.
