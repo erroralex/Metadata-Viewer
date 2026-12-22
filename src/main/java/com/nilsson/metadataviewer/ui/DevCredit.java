@@ -1,5 +1,7 @@
 package com.nilsson.metadataviewer.ui;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import javafx.scene.Cursor;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
@@ -15,6 +17,8 @@ import java.net.URI;
  * links to the developer's GitHub).
  */
 public final class DevCredit {
+    private static final Logger log = LoggerFactory.getLogger(DevCredit.class);
+
 
     private static final String GITHUB_URL = "https://github.com/erroralex";
 
@@ -52,7 +56,7 @@ public final class DevCredit {
                 Desktop.getDesktop().browse(new URI(url));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to open {}", url, e);
         }
     }
 }

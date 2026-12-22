@@ -1,5 +1,7 @@
 package com.nilsson.metadataviewer.ui.views;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.nilsson.metadataviewer.service.MetadataService;
 import javafx.animation.FadeTransition;
 import javafx.animation.PauseTransition;
@@ -33,6 +35,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class ExtractorView extends ScrollPane {
+    private static final Logger log = LoggerFactory.getLogger(ExtractorView.class);
+    private static final String DROP_ZONE = "drop-zone";
+    private static final String DROP_ZONE_ACTIVE = "drop-zone-active";
+    private static final String BUTTON = "button";
+
 
     private final MetadataService service = new MetadataService();
 
@@ -197,7 +204,7 @@ public class ExtractorView extends ScrollPane {
         measure.setFont(area.getFont());
         measure.setWrappingWidth(Math.max(wrapWidth, 50));
         double contentHeight = measure.getLayoutBounds().getHeight() + 24;
-        area.setPrefHeight(Math.min(maxHeight, Math.max(minHeight, contentHeight)));
+        area.setPrefHeight(Math.clamp(contentHeight, minHeight, maxHeight));
     }
 
     private static void flashToast(Label toastLabel, String message) {
@@ -216,7 +223,7 @@ public class ExtractorView extends ScrollPane {
     }
 
     private void setupImageArea() {
-        imageArea.getStyleClass().add("drop-zone");
+        imageArea.getStyleClass().add(DROP_ZONE);
         imageArea.setPrefSize(320, 320);
         imageArea.setCursor(javafx.scene.Cursor.HAND);
         imageArea.setFocusTraversable(false);
@@ -248,18 +255,18 @@ public class ExtractorView extends ScrollPane {
         imageArea.setOnDragOver(e -> {
             if (e.getDragboard().hasFiles()) {
                 e.acceptTransferModes(javafx.scene.input.TransferMode.COPY);
-                imageArea.getStyleClass().add("drop-zone-active");
+                imageArea.getStyleClass().add(DROP_ZONE_ACTIVE);
             }
             e.consume();
         });
-        imageArea.setOnDragExited(e -> imageArea.getStyleClass().remove("drop-zone-active"));
+        imageArea.setOnDragExited(e -> imageArea.getStyleClass().remove(DROP_ZONE_ACTIVE));
 
         imageArea.setOnDragDropped(e -> {
             if (e.getDragboard().hasFiles()) {
                 process(e.getDragboard().getFiles().get(0));
                 e.setDropCompleted(true);
             }
-            imageArea.getStyleClass().remove("drop-zone-active");
+            imageArea.getStyleClass().remove(DROP_ZONE_ACTIVE);
             e.consume();
         });
     }
@@ -286,7 +293,7 @@ public class ExtractorView extends ScrollPane {
         fullView.setPreserveRatio(true);
         fullView.setSmooth(true);
 
-        loadImageIntoView(file, fullView, false);
+        loadImageIntoView(file, fullView);
 
         fullView.fitWidthProperty().bind(stage.widthProperty());
         fullView.fitHeightProperty().bind(stage.heightProperty());
@@ -309,7 +316,7 @@ public class ExtractorView extends ScrollPane {
     }
 
     private void loadImageSafe(File f) {
-        loadImageIntoView(f, previewImageView, true);
+        loadImageIntoView(f, previewImageView);
 
         boolean hasImage = previewImageView.getImage() != null;
         dropHint.setVisible(!hasImage);
@@ -319,16 +326,16 @@ public class ExtractorView extends ScrollPane {
         fullScreenHint.setVisible(hasImage);
         fullScreenHint.setManaged(hasImage);
 
-        imageArea.getStyleClass().removeAll("drop-zone", "image-frame");
-        imageArea.getStyleClass().add(hasImage ? "image-frame" : "drop-zone");
+        imageArea.getStyleClass().removeAll(DROP_ZONE, "image-frame");
+        imageArea.getStyleClass().add(hasImage ? "image-frame" : DROP_ZONE);
     }
 
-    private void loadImageIntoView(File f, ImageView view, boolean small) {
+    private void loadImageIntoView(File f, ImageView view) {
         try {
             Image img = MetadataService.loadFxImage(f);
             view.setImage(img);
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to load image {}", f, e);
             view.setImage(null);
         }
     }
@@ -336,7 +343,7 @@ public class ExtractorView extends ScrollPane {
     private Button createBrowseButton() {
         Button btnBrowse = new Button("Browse...");
         btnBrowse.setGraphic(new FontIcon(FontAwesome.FOLDER_OPEN));
-        btnBrowse.getStyleClass().add("button");
+        btnBrowse.getStyleClass().add(BUTTON);
         btnBrowse.setMaxWidth(Double.MAX_VALUE);
         btnBrowse.setOnAction(e -> openFilePicker());
         return btnBrowse;
@@ -345,7 +352,7 @@ public class ExtractorView extends ScrollPane {
     private Button createRawButton() {
         Button btnRaw = new Button("Raw Metadata");
         btnRaw.setGraphic(new FontIcon(FontAwesome.CODE));
-        btnRaw.getStyleClass().add("button");
+        btnRaw.getStyleClass().add(BUTTON);
         btnRaw.setMaxWidth(Double.MAX_VALUE);
 
         btnRaw.setOnAction(e -> {
@@ -368,7 +375,7 @@ public class ExtractorView extends ScrollPane {
 
             Button copyRawBtn = new Button("Copy Raw");
             copyRawBtn.setGraphic(new FontIcon(FontAwesome.COPY));
-            copyRawBtn.getStyleClass().add("button");
+            copyRawBtn.getStyleClass().add(BUTTON);
             copyRawBtn.setOnAction(ev -> {
                 Clipboard clipboard = Clipboard.getSystemClipboard();
                 ClipboardContent clipContent = new ClipboardContent();
@@ -378,7 +385,7 @@ public class ExtractorView extends ScrollPane {
             });
 
             Button closeBtn = new Button("Close Viewer");
-            closeBtn.getStyleClass().add("button");
+            closeBtn.getStyleClass().add(BUTTON);
             closeBtn.setOnAction(ev -> dialog.setResult(ButtonType.CLOSE));
 
             HBox actions = new HBox(10, copyRawBtn, closeBtn);
@@ -425,7 +432,7 @@ public class ExtractorView extends ScrollPane {
 
         Button copyBtn = new Button();
         copyBtn.setGraphic(new FontIcon(FontAwesome.COPY));
-        copyBtn.getStyleClass().add("button");
+        copyBtn.getStyleClass().add(BUTTON);
         copyBtn.setTooltip(new Tooltip("Copy to Clipboard"));
 
         copyBtn.setOnAction(e -> {
@@ -526,7 +533,7 @@ public class ExtractorView extends ScrollPane {
                 this.getScene().setCursor(javafx.scene.Cursor.DEFAULT);
             }
             if (ex != null) {
-                ex.printStackTrace();
+                log.error("Extraction failed for {}", f, ex);
             }
 
             loadImageSafe(f);

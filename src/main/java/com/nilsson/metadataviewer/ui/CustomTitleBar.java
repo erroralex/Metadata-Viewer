@@ -21,6 +21,7 @@ public class CustomTitleBar extends HBox {
 
     // Sensitivity for snapping (how close to the edge you must drag)
     private static final double SNAP_THRESHOLD = 20.0;
+    private static final String WINDOW_BUTTON = "window-button";
 
     public CustomTitleBar(Stage primaryStage, Runnable onSettings) {
         this.getStyleClass().add("custom-title-bar");
@@ -39,24 +40,24 @@ public class CustomTitleBar extends HBox {
         // --- Window Controls ---
         Button settingsBtn = new Button();
         settingsBtn.setGraphic(new FontIcon(FontAwesome.COG));
-        settingsBtn.getStyleClass().add("window-button");
+        settingsBtn.getStyleClass().add(WINDOW_BUTTON);
         settingsBtn.setOnAction(e -> {
             if (onSettings != null) onSettings.run();
         });
 
         Button minimizeBtn = new Button();
         minimizeBtn.setGraphic(new FontIcon(FontAwesome.MINUS));
-        minimizeBtn.getStyleClass().addAll("window-button", "window-minimize");
+        minimizeBtn.getStyleClass().addAll(WINDOW_BUTTON, "window-minimize");
         minimizeBtn.setOnAction(e -> primaryStage.setIconified(true));
 
         Button maximizeBtn = new Button();
         maximizeBtn.setGraphic(new FontIcon(FontAwesome.WINDOW_MAXIMIZE));
-        maximizeBtn.getStyleClass().add("window-button");
+        maximizeBtn.getStyleClass().add(WINDOW_BUTTON);
         maximizeBtn.setOnAction(e -> toggleMaximize(primaryStage, maximizeBtn));
 
         Button closeBtn = new Button();
         closeBtn.setGraphic(new FontIcon(FontAwesome.TIMES));
-        closeBtn.getStyleClass().addAll("window-button", "window-close");
+        closeBtn.getStyleClass().addAll(WINDOW_BUTTON, "window-close");
         // Closing the last window ends the JavaFX application; System.exit would skip its shutdown.
         closeBtn.setOnAction(e -> primaryStage.close());
 
@@ -65,7 +66,10 @@ public class CustomTitleBar extends HBox {
 
         this.getChildren().addAll(titleMark, titleLabel, spacer, windowControls);
 
-        // --- Dragging Logic ---
+        installWindowDragging(primaryStage, maximizeBtn);
+    }
+
+    private void installWindowDragging(Stage primaryStage, Button maximizeBtn) {
         this.setOnMousePressed(event -> {
             if (event.getButton() == MouseButton.PRIMARY) {
                 xOffset = event.getSceneX();

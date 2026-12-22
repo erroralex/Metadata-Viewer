@@ -1,5 +1,7 @@
 package com.nilsson.metadataviewer.ui.views;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -13,6 +15,8 @@ import java.awt.Desktop;
 import java.net.URI;
 
 public class SettingsDialog {
+    private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
+
 
     private static final String VERSION = versionOrDefault();
     private static final String SPONSOR_GITHUB_URL = "https://github.com/sponsors/erroralex";
@@ -81,7 +85,7 @@ public class SettingsDialog {
                 Desktop.getDesktop().browse(new URI(url));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("Failed to open {}", url, e);
         }
     }
 }
