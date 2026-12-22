@@ -2,8 +2,15 @@ package com.nilsson.metadataviewer.service.strategy;
 
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
@@ -30,5 +37,25 @@ class RegexBacktrackingTest {
     void commonParse_manyUnclosedLoraTags_finishesQuickly() {
         String text = "<lora:x".repeat(SIZE / 7);
         assertTimeoutPreemptively(BUDGET, () -> new CommonStrategy().parse(text));
+    }
+
+    @Test
+    void comfyParse_manyUnclosedLoraTags_finishesQuickly() {
+        String prompt = "<lora:a".repeat(SIZE / 7);
+        assertTimeoutPreemptively(BUDGET, () -> comfyLoras(prompt));
+    }
+
+    @Test
+    void comfyLoraTags_keepNameAndStrengthNextToUnclosedOnes() {
+        assertEquals(comfyLoras("<lora:one:0.5> <lora:two> <lora:three:0.7:0.9>"),
+                comfyLoras("<lora:one:0.5>, text <lora:two>, <lora:three:0.7:0.9> <lora:unclosed"));
+    }
+
+    private String comfyLoras(String prompt) {
+        JsonNode root = new ObjectMapper().valueToTree(Map.of("nodes", List.of(Map.of(
+                "id", 6, "type", "CLIPTextEncode", "widgets_values", List.of(prompt), "mode", 0))));
+        Map<String, String> results = new HashMap<>();
+        new ComfyUIStrategy().extract("nodes", root.get("nodes"), root, results);
+        return results.get("Loras");
     }
 }
