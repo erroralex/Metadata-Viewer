@@ -88,8 +88,12 @@ parts they name.
 
 - Small commits, one logical change each. Imperative subject line ≤ 72 chars;
   body explains *why* when it isn't obvious.
-- Before committing: create or update `Handover.md` at the project root with the
-  latest changes, context, and clear next steps. Keep it relevant, clean, and free of stale logs.
+- Before committing: update `Handover.md` at the project root to the new state.
+  Rewrite "Where we are" and "Next steps", add any new decision with its reason,
+  delete finished or superseded items, refresh the date and test counts. It is
+  not a change log (history goes in commit bodies); keep it under ~150 lines. If
+  it's missing, create it with sections Goal, Where we are, Next steps (in
+  order), Open problems, Decisions in force.
   If the change adds a shared utility or a non-obvious architecture fact, add it to
   the matching section above; a new `##` section also gets a **Contents** link.
 - **No AI attribution anywhere in git:** no `Co-Authored-By` trailers naming an AI,
