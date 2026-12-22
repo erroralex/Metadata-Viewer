@@ -370,7 +370,7 @@ public class ComfyUIStrategy implements MetadataStrategy {
         if (pos != null && !pos.isEmpty()) results.put("Prompt", pos);
 
         String neg = traceInputToText(sampler, "negative", nodeMap, linkMap, new Walk(sampler), 0);
-        if (neg != null && !neg.isEmpty()) results.put("Negative Prompt", neg);
+        if (neg != null && !neg.isEmpty()) results.put("Negative", neg);
     }
 
     private String traceInputToText(JsonNode node, String inputNameMatch, Map<Integer, JsonNode> nodeMap, Map<Integer, Integer> linkMap, Walk walk, int depth) {
