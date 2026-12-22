@@ -40,8 +40,8 @@ public class MetadataApp extends Application {
 
             HBox footer = new HBox(DevCredit.create());
             footer.getStyleClass().add("app-footer");
-            footer.setAlignment(Pos.BOTTOM_LEFT);
-            footer.setPadding(new Insets(0, 0, 8, 15));
+            footer.setAlignment(Pos.CENTER_LEFT);
+            footer.setPadding(new Insets(6, 15, 6, 15));
 
             BorderPane mainWrapper = new BorderPane();
             mainWrapper.setTop(titleBar);
