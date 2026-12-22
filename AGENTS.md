@@ -9,8 +9,8 @@
 - **Purpose:** JavaFX desktop app that extracts, views, and scrubs AI image-generation metadata (ComfyUI, SwarmUI, A1111, Forge, InvokeAI, NovelAI, SD-Matrix) for artists and developers.
 - **Stack:** Java 21 / JavaFX 21 (programmatic UI, no FXML) / Jackson (JSON persistence) / metadata-extractor / Ikonli-FontAwesome / Maven (no wrapper)
 - **Build:** `mvn clean package`
-- **Test:** `mvn test` (JUnit 5, 33 tests (one skipped without local images) covering `MetadataService`, `TextParamsParser`, the strategies, regex backtracking, ComfyUI link loops, big-endian EXIF comments, PNG chunk names and 269 recorded outputs (`RecordedMetadataTest`, `golden/metadata.jsonl`); no UI tests)
-- **Run locally:** `java -jar target/MetadataViewer-1.2.5.jar` (built by `mvn package`, shaded jar, main class `com.nilsson.metadataviewer.Launcher`)
+- **Test:** `mvn test` (JUnit 5, 40 tests (one skipped without local images) covering `MetadataService`, `TextParamsParser`, the strategies, regex backtracking, ComfyUI link loops, big-endian EXIF comments, PNG chunk names and 269 recorded outputs (`RecordedMetadataTest`, `golden/metadata.jsonl`); no UI tests)
+- **Run locally:** `java -jar target/MetadataViewer-1.3.0.jar` (built by `mvn package`, shaded jar, main class `com.nilsson.metadataviewer.Launcher`)
 - **Status:** `Handover.md` (current state, next steps, decisions in force).
 
 ## Key utilities (do not re-implement)

@@ -20,7 +20,7 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
 
 ## 2. Where we are
 
-- Branch `development` (fast-forwarded to `main`), released as **v1.2.5**. `ci.yml` runs `mvn test` on
+- Branch `development` (fast-forwarded to `main`), released as **v1.2.5**, `pom.xml` is at 1.3.0 for the next release. `ci.yml` runs `mvn test` on
   development/main and PRs. `build.yml` runs on a push to `release` (tests, tag from `pom.xml`, draft, build,
   publish) or manually as a dry run; it attaches `MetadataViewer-windows-<version>.exe`, `MetadataViewer-macos-<version>.zip` and
   `MetadataViewer-linux-<version>.zip` to the release.
@@ -52,18 +52,12 @@ Sorter moved to Latent Library in the Latent rework. Design: `docs/latent-rework
    portable cache (5 runs each, 2026-12-22), so 5.2 (zip instead of NSIS) and 5.3 (`-Xshare`) are not worth it. The
    one-time first-launch extraction and the NSIS stub itself were not timed. When a fix changes parser output, update
    the affected lines of `golden/metadata.jsonl` (`-Dgolden.record=true`) and check the diff.
-1. **Human check of the UI pass (2026-12-22, unverified by a person):** stat cards size to their text; File size card;
-   Denoise, Hires. fix, Model hash and ControlNet cards appear only when the image has a value; hover copy button
-   on every card; file name under the preview; Raw and Clear (x) buttons beside Browse; whole window accepts drops;
-   prompt boxes grow to 45% of window height; footer is a bar; the gear is now an About dialog (`AboutDialog`)
-   with GitHub, issues, Latent Library and sponsor links, and shows "dev build" when run from the IDE. Clear was clicked once in the built jar and reset the view.
-2. **Human check of the running app** (not yet done by a person): titlebar/taskbar icon is the MV monogram,
-   empty drop-zone opens the file picker, dev-credit logo fades in on hover and links to
-   `github.com/erroralex`, About shows no big logo, footer blends with the panel above it.
-3. **Download and run the v1.2.5 Windows exe twice** (and close it with the X button, it should exit cleanly): no console window, per-version cache extracts,
-   shortcut icon and About version are current, and a long prompt exercises the responsive/auto-grow layout.
-4. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
-5. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
+1. **Release 1.3.0** (version bumped in `pom.xml`, `AGENTS.md`, `CONTRIBUTING.md`; notes drafted in
+   `docs/release-notes.v1.3.0.md`, local only). Remaining: PR `development` into `main`, then (only when the owner
+   says go) PR `main` into `release`, then `gh release edit v1.3.0 --notes-file docs/release-notes.v1.3.0.md`.
+   The owner has checked the v1.2.5 exe and the new UI by hand (2026-12-22).
+2. Optional: add `src/main/resources/icon.icns` for a real macOS icon.
+3. Optional: reintroduce `ComfyUIStrategy`'s dropped custom-node-name feature via a small local settings
    file, only if users ask.
 
 ---
